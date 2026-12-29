@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.sumaiya_madrasah27.twa",
+      "sha256_cert_fingerprints": [
+        "92:B7:58:0F:7D:14:DA:12:24:81:28:CA:00:DA:91:FE:C5:D4:5E:E0:E3:31:60:55:69:80:58:10:A8:8D:D5:61"
+      ]
+    }
+  }
+]
