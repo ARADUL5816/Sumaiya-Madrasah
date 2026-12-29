@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Plus, Trash2, Pencil, X, ArrowLeft, MessageSquare, Printer } from 'lucide-react';
+import { Bell, Plus, Trash2, Pencil, X, ArrowLeft, Users, Printer } from 'lucide-react';
 import type {
   Language,
   MadrasahProfile,
@@ -171,8 +171,8 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
             onClick={() => openMessageModal(null)}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#E6F4F1] px-3.5 text-xs font-semibold text-[#0F5C5C] hover:bg-[#D5EBE6] whitespace-nowrap shrink-0"
           >
-            <MessageSquare className="h-4 w-4" />
-            <span>{t.notices.sendMessageBtn}</span>
+            <Users className="h-4 w-4" />
+            <span>{lang === 'bn' ? 'সবার কাছে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Broadcast All'}</span>
           </button>
           <button
             type="button"
@@ -256,8 +256,8 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
                     onClick={() => openMessageModal(notice)}
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#DCECE8]"
                   >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    <span>{t.notices.shareToGuardian}</span>
+                    <Users className="h-3.5 w-3.5" />
+                    <span>{lang === 'bn' ? 'সবাইকে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Send to All'}</span>
                   </button>
 
                   <div className="flex items-center gap-1">
