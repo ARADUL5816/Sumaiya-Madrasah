@@ -1,0 +1,2395 @@
+import type { ClassId, FeeType, Language, NoticeCategory, PaymentMethod } from './types';
+
+export const CLASS_IDS: ClassId[] = ['play', 'nursery', 'nurani1', 'nurani2', 'nurani3', 'class4', 'class5', 'hifz'];
+
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
+export function toLocaleDigits(value: string | number, lang: Language): string {
+  const str = String(value);
+  if (lang === 'bn') {
+    return str.replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+  }
+  if (lang === 'ar') {
+    return str.replace(/\d/g, (d) => AR_DIGITS[Number(d)]);
+  }
+  return str;
+}
+
+export function formatCurrency(amount: number, lang: Language): string {
+  const formatted = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(amount));
+  if (lang === 'bn') {
+    return `৳${toLocaleDigits(formatted, 'bn')}`;
+  }
+  if (lang === 'ar') {
+    return `${toLocaleDigits(formatted, 'ar')} ৳`;
+  }
+  return `৳${formatted}`;
+}
+
+export function formatDate(dateStr: string, lang: Language): string {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  const monthNames: Record<Language, string[]> = {
+    bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
+    ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  };
+  const d = toLocaleDigits(date.getDate(), lang);
+  const m = monthNames[lang][date.getMonth()];
+  const y = toLocaleDigits(date.getFullYear(), lang);
+  return `${d} ${m} ${y}`;
+}
+
+export function formatMonth(monthStr: string, lang: Language): string {
+  if (!monthStr) return '';
+  const parts = monthStr.split('-').map(Number);
+  if (parts.length !== 2 || parts.some(Number.isNaN)) return monthStr;
+  const monthNames: Record<Language, string[]> = {
+    bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'],
+    ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  };
+  return `${monthNames[lang][parts[1] - 1]} ${toLocaleDigits(parts[0], lang)}`;
+}
+
+export interface TranslationDict {
+  appName: string;
+  appShortName: string;
+  authorityLabel: string;
+  bismillah: string;
+  loginTitle: string;
+  loginSubtitle: string;
+  username: string;
+  password: string;
+  usernamePlaceholder: string;
+  passwordPlaceholder: string;
+  loginButton: string;
+  loginHintTitle: string;
+  loginHintBody: string;
+  loginError: string;
+  fillDemo: string;
+  logout: string;
+  logoutConfirm: string;
+  offlineBanner: string;
+  installApp: string;
+  installIOS: string;
+  iosGuideTitle: string;
+  iosGuideStep1: string;
+  iosGuideStep2: string;
+  close: string;
+  cancel: string;
+  save: string;
+  delete: string;
+  edit: string;
+  search: string;
+  allClasses: string;
+  confirmDelete: string;
+  savedSuccessfully: string;
+  nav: {
+    home: string;
+    attendance: string;
+    fees: string;
+    accounts: string;
+    marks: string;
+    menu: string;
+    primaryNavLabel: string;
+  };
+  classes: Record<ClassId, string>;
+  feeTypes: Record<FeeType, string>;
+  paymentMethods: Record<PaymentMethod, string>;
+  noticeCategories: Record<NoticeCategory, string>;
+  noticePriorities: Record<'normal' | 'important' | 'urgent', string>;
+  home: {
+    greeting: string;
+    totalStudents: string;
+    todayAttendance: string;
+    monthlyCollection: string;
+    totalDue: string;
+    quickActions: string;
+    actionAdmission: string;
+    actionCollectFee: string;
+    actionAttendance: string;
+    actionNotice: string;
+    recentNotices: string;
+    viewAll: string;
+    noNotices: string;
+    presentToday: string;
+    dueStudentsCount: string;
+    classOverview: string;
+    studentsUnit: string;
+    recordsThisMonth: string;
+  };
+  students: {
+    title: string;
+    subtitle: string;
+    addNew: string;
+    editTitle: string;
+    searchPlaceholder: string;
+    emptyTitle: string;
+    emptyBody: string;
+    name: string;
+    admissionNo: string;
+    classLabel: string;
+    roll: string;
+    guardianName: string;
+    phone: string;
+    monthlyFee: string;
+    address: string;
+    admissionDate: string;
+    paidStatus: string;
+    dueStatus: string;
+    exportCsv: string;
+    totalCount: string;
+    requiredError: string;
+    callGuardian: string;
+    collectFeeAction: string;
+    viewDetails: string;
+    deleteConfirm: string;
+    autoGeneratedHint: string;
+  };
+  attendance: {
+    title: string;
+    subtitle: string;
+    selectClass: string;
+    selectDate: string;
+    present: string;
+    absent: string;
+    leave: string;
+    unmarked: string;
+    markAllPresent: string;
+    saveAttendance: string;
+    savedToast: string;
+    noStudentsInClass: string;
+    rollPrefix: string;
+    summaryTitle: string;
+    rateLabel: string;
+  };
+  fees: {
+    title: string;
+    subtitle: string;
+    tabCollect: string;
+    tabDue: string;
+    tabReceipts: string;
+    selectStudent: string;
+    selectStudentPlaceholder: string;
+    selectMonth: string;
+    feeType: string;
+    amount: string;
+    discount: string;
+    netPayable: string;
+    paymentMethod: string;
+    note: string;
+    notePlaceholder: string;
+    recordPayment: string;
+    paymentSaved: string;
+    alreadyPaidHint: string;
+    dueEmptyTitle: string;
+    dueEmptyBody: string;
+    payNow: string;
+    receiptsEmpty: string;
+    viewReceipt: string;
+    collectedLabel: string;
+    dueLabel: string;
+    dueStudentsLabel: string;
+    monthFilter: string;
+    receiptTitle: string;
+    receiptNo: string;
+    dateLabel: string;
+    studentNameLabel: string;
+    guardianLabel: string;
+    classRollLabel: string;
+    monthLabel: string;
+    methodLabel: string;
+    feeDescLabel: string;
+    totalPaidLabel: string;
+    discountLabel: string;
+    collectedByLabel: string;
+    guardianSign: string;
+    authoritySign: string;
+    printButton: string;
+    thankYouNote: string;
+    selectStudentError: string;
+    invalidAmountError: string;
+  };
+  notices: {
+    title: string;
+    subtitle: string;
+    addNew: string;
+    editTitle: string;
+    noticeTitle: string;
+    noticeBody: string;
+    category: string;
+    priority: string;
+    date: string;
+    emptyTitle: string;
+    emptyBody: string;
+    publish: string;
+    saveChanges: string;
+    deleteConfirm: string;
+    requiredError: string;
+    sendMessageBtn: string;
+    shareToGuardian: string;
+    filterAll: string;
+    msgModalTitle: string;
+    msgRecipientLabel: string;
+    msgRecipientPlaceholder: string;
+    msgPhoneLabel: string;
+    msgLanguageLabel: string;
+    msgTemplateLabel: string;
+    msgTemplateNotice: string;
+    msgTemplateAbsent: string;
+    msgTemplateFee: string;
+    msgTemplateCustom: string;
+    msgSelectNotice: string;
+    msgPreviewLabel: string;
+    msgCopyBtn: string;
+    msgCopied: string;
+    msgWhatsAppBtn: string;
+    msgSmsBtn: string;
+    msgMissingPhone: string;
+  };
+  menu: {
+    title: string;
+    subtitle: string;
+    studentsItem: string;
+    studentsDesc: string;
+    staffItem: string;
+    staffDesc: string;
+    examsItem: string;
+    examsDesc: string;
+    accountsItem: string;
+    accountsDesc: string;
+    reportsItem: string;
+    reportsDesc: string;
+    noticesItem: string;
+    noticesDesc: string;
+    settingsItem: string;
+    settingsDesc: string;
+    languageItem: string;
+    resetDataItem: string;
+    resetDataDesc: string;
+    resetConfirm: string;
+    resetDone: string;
+    appSection: string;
+    managementSection: string;
+    accountSection: string;
+    backToMenu: string;
+    installTitle: string;
+    installDesc: string;
+    installedLabel: string;
+    authorityUser: string;
+  };
+  exams: {
+    title: string;
+    subtitle: string;
+    createNew: string;
+    emptyTitle: string;
+    emptyBody: string;
+    examTitle: string;
+    examTitlePlaceholder: string;
+    classLabel: string;
+    termLabel: string;
+    termPlaceholder: string;
+    dateLabel: string;
+    subjectsLabel: string;
+    subjectName: string;
+    fullMarks: string;
+    passMarks: string;
+    addSubject: string;
+    createError: string;
+    subjectCountUnit: string;
+    deleteConfirm: string;
+    backToExams: string;
+    tabMarks: string;
+    tabResults: string;
+    selectStudent: string;
+    prevStudent: string;
+    nextStudent: string;
+    saveMarks: string;
+    marksSaved: string;
+    printMarksheet: string;
+    noStudentsInClass: string;
+    totalMarks: string;
+    percentage: string;
+    gpaLabel: string;
+    gradeLabel: string;
+    meritLabel: string;
+    statusLabel: string;
+    passedLabel: string;
+    failedLabel: string;
+    pendingLabel: string;
+    examineesLabel: string;
+    gradedLabel: string;
+    passCountLabel: string;
+    highestGpaLabel: string;
+    obtainedPlaceholder: string;
+    actionMarksheet: string;
+    passShort: string;
+    failShort: string;
+    enterMarksHint: string;
+    rankTitle: string;
+  };
+  accounts: {
+    title: string;
+    subtitle: string;
+    income: string;
+    donation: string;
+    expense: string;
+    netBalance: string;
+    surplus: string;
+    deficit: string;
+    tabEntry: string;
+    tabLedger: string;
+    tabReport: string;
+    typeLabel: string;
+    categoryLabel: string;
+    amountLabel: string;
+    dateLabel: string;
+    methodLabel: string;
+    partyLabel: string;
+    partyPlaceholderIncome: string;
+    partyPlaceholderDonation: string;
+    partyPlaceholderExpense: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    saveEntry: string;
+    entrySaved: string;
+    invalidAmount: string;
+    filterAll: string;
+    searchPlaceholder: string;
+    emptyLedger: string;
+    exportCsv: string;
+    deleteConfirm: string;
+    reportTitle: string;
+    reportSubtitle: string;
+    printReport: string;
+    incomeBreakdown: string;
+    donationBreakdown: string;
+    expenseBreakdown: string;
+    totalIncomeAndDonation: string;
+    feeModuleRef: string;
+    noDataForCategory: string;
+    categories: Record<string, string>;
+    entriesUnit: string;
+    preparedBy: string;
+    approvedBy: string;
+  };
+  settings: {
+    title: string;
+    subtitle: string;
+    madrasahNameBn: string;
+    madrasahNameAr: string;
+    madrasahNameEn: string;
+    addressBn: string;
+    addressAr: string;
+    addressEn: string;
+    phone: string;
+    principal: string;
+    established: string;
+    defaultFee: string;
+    savedMsg: string;
+    backupTitle: string;
+    backupSubtitle: string;
+    exportBackup: string;
+    importBackup: string;
+    exportSuccess: string;
+    importSuccess: string;
+    importError: string;
+    restoreConfirmTitle: string;
+    restoreConfirmBody: string;
+    restoreConfirmBtn: string;
+    backupDateLabel: string;
+    backupSummaryStudents: string;
+    backupSummaryStaff: string;
+    backupSummaryReceipts: string;
+    backupSummaryExams: string;
+    backupSummaryAccounts: string;
+    backupSummaryNotices: string;
+  };
+  staff: {
+    title: string;
+    subtitle: string;
+    tabDirectory: string;
+    tabAttendance: string;
+    tabSalary: string;
+    addNew: string;
+    editTitle: string;
+    name: string;
+    designation: string;
+    designationPlaceholder: string;
+    phone: string;
+    monthlySalary: string;
+    joiningDate: string;
+    leaveQuota: string;
+    annualLeaveUnit: string;
+    usedLeave: string;
+    remainingLeave: string;
+    leaveBalanceTitle: string;
+    callAction: string;
+    paySalaryAction: string;
+    emptyTitle: string;
+    emptyBody: string;
+    requiredError: string;
+    deleteConfirm: string;
+    selectDate: string;
+    markAllPresent: string;
+    saveAttendance: string;
+    attendanceSaved: string;
+    present: string;
+    absent: string;
+    leave: string;
+    rateLabel: string;
+    salaryMonthLabel: string;
+    totalPayroll: string;
+    salaryPaidTotal: string;
+    salaryDueTotal: string;
+    selectStaff: string;
+    selectStaffPlaceholder: string;
+    amountLabel: string;
+    methodLabel: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    recordSalary: string;
+    salarySaved: string;
+    salaryError: string;
+    alreadyPaidHint: string;
+    salaryHistoryTitle: string;
+    noSalaryHistory: string;
+    deleteSalaryConfirm: string;
+    paidStatus: string;
+    dueStatus: string;
+    daysUnit: string;
+    joinedLabel: string;
+    totalStaff: string;
+  };
+  reports: {
+    title: string;
+    subtitle: string;
+    printBtn: string;
+    tabStudents: string;
+    tabFees: string;
+    tabAttendance: string;
+    tabExams: string;
+    filterClass: string;
+    filterMonth: string;
+    selectExam: string;
+    reportDate: string;
+    serialNo: string;
+    admissionNo: string;
+    rollNo: string;
+    studentName: string;
+    classLabel: string;
+    guardianName: string;
+    phone: string;
+    monthlyFee: string;
+    paidAmount: string;
+    dueAmount: string;
+    status: string;
+    method: string;
+    paidStatus: string;
+    dueStatus: string;
+    partialStatus: string;
+    presentDays: string;
+    absentDays: string;
+    leaveDays: string;
+    totalMarkedDays: string;
+    attendancePct: string;
+    recordedDaysLabel: string;
+    avgAttendanceLabel: string;
+    totalStudentsLabel: string;
+    totalExpectedFee: string;
+    totalCollectedLabel: string;
+    totalDueLabel: string;
+    collectionRateLabel: string;
+    totalPresentCount: string;
+    totalAbsentCount: string;
+    totalLeaveCount: string;
+    studentListTitle: string;
+    feeReportTitle: string;
+    attendanceReportTitle: string;
+    examResultTitle: string;
+    noStudentsFound: string;
+    noAttendanceData: string;
+    noExamsFound: string;
+    noExamsBody: string;
+    totalRowLabel: string;
+    totalMarksCol: string;
+    percentCol: string;
+    gpaCol: string;
+    gradeCol: string;
+    meritCol: string;
+    resultCol: string;
+    passedLabel: string;
+    failedLabel: string;
+    pendingLabel: string;
+    openMarksheet: string;
+    openMarksheetHint: string;
+    accountantSign: string;
+    principalSign: string;
+    establishedLabel: string;
+    phoneLabel: string;
+    footerNote: string;
+    examExamineesLabel: string;
+    examGradedLabel: string;
+    examPassRateLabel: string;
+    examTopGpaLabel: string;
+    printA4Note: string;
+  };
+  auth: {
+    selectRoleLabel: string;
+    roleAdmin: string;
+    roleAccountant: string;
+    roleTeacher: string;
+    roleAdminDesc: string;
+    roleAccountantDesc: string;
+    roleTeacherDesc: string;
+    loginHintCredentials: string;
+    lockApp: string;
+    lockAppDesc: string;
+    changePinTitle: string;
+    changePinSubtitle: string;
+    targetRoleLabel: string;
+    usernameLabel: string;
+    currentPinLabel: string;
+    newPinLabel: string;
+    confirmPinLabel: string;
+    savePinBtn: string;
+    pinSavedMsg: string;
+    pinMismatchError: string;
+    pinLengthError: string;
+    pinWrongCurrentError: string;
+    pinPlaceholder: string;
+    adminOwnPinHint: string;
+    resetStaffPinHint: string;
+    restrictedTeacherNotice: string;
+    marksEntryLabel: string;
+  };
+  printPreview: {
+    modalTitle: string;
+    openNewTabBtn: string;
+    downloadPdfBtn: string;
+    generatingPdf: string;
+    standalonePrintBtn: string;
+    openedNewTabMsg: string;
+    openLinkFallback: string;
+    pdfDownloadedMsg: string;
+    htmlFallbackMsg: string;
+    exportErrorMsg: string;
+  };
+  sync: {
+    onlineSynced: string;
+    syncing: string;
+    offline: string;
+    cardTitle: string;
+    cardSubtitle: string;
+    syncNowBtn: string;
+    syncingBtn: string;
+    lastSyncedLabel: string;
+    neverSynced: string;
+    projectLabel: string;
+    offlineCacheReady: string;
+    offlineQueueHint: string;
+    permissionErrorHint: string;
+    syncSuccessMsg: string;
+    seededSuccessMsg: string;
+    syncOfflineMsg: string;
+    pendingChangesLabel: string;
+    mergedSuccessMsg: string;
+    pushAllBtn: string;
+    pushingAllBtn: string;
+    pushAllSuccessMsg: string;
+    pushAllPartialMsg: string;
+    syncedStudentsLabel: string;
+  };
+}
+
+export const TRANSLATIONS: Record<Language, TranslationDict> = {
+  bn: {
+    appName: 'হযরত সুমাইয়া (রা.) নূরানী মাদরাসা',
+    appShortName: 'সুমাইয়া নূরানী',
+    authorityLabel: 'মাদরাসা কর্তৃপক্ষ পোর্টাল',
+    bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    loginTitle: 'কর্তৃপক্ষ লগইন',
+    loginSubtitle: 'হযরত সুমাইয়া (রা.) নূরানী মাদরাসা ব্যবস্থাপনা সিস্টেমে প্রবেশ করুন',
+    username: 'ইউজারনেম',
+    password: 'পাসওয়ার্ড',
+    usernamePlaceholder: 'admin লিখুন',
+    passwordPlaceholder: 'পাসওয়ার্ড লিখুন',
+    loginButton: 'প্রবেশ করুন',
+    loginHintTitle: 'ডেমো লগইন তথ্য',
+    loginHintBody: 'ইউজারনেম: admin  ·  পাসওয়ার্ড: 1234',
+    loginError: 'ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।',
+    fillDemo: 'ডেমো তথ্য বসান',
+    logout: 'লগআউট',
+    logoutConfirm: 'আপনি কি লগআউট করতে চান?',
+    offlineBanner: 'অফলাইন মোড — সংরক্ষিত তথ্য দেখানো হচ্ছে',
+    installApp: 'অ্যাপ ইনস্টল করুন',
+    installIOS: 'iPhone-এ ইনস্টল করুন',
+    iosGuideTitle: 'iPhone / iPad-এ ইনস্টল করার নিয়ম',
+    iosGuideStep1: '১. Safari ব্রাউজারের নিচে থাকা Share বাটনে ট্যাপ করুন।',
+    iosGuideStep2: '২. নিচে স্ক্রল করে "Add to Home Screen" নির্বাচন করুন।',
+    close: 'বন্ধ করুন',
+    cancel: 'বাতিল',
+    save: 'সংরক্ষণ করুন',
+    delete: 'মুছে ফেলুন',
+    edit: 'সম্পাদনা',
+    search: 'খুঁজুন',
+    allClasses: 'সকল শ্রেণি',
+    confirmDelete: 'নিশ্চিত করুন',
+    savedSuccessfully: 'সফলভাবে সংরক্ষিত হয়েছে',
+    nav: {
+      home: 'হোম',
+      attendance: 'হাজিরা',
+      fees: 'বেতন/ফি',
+      accounts: 'হিসাব',
+      marks: 'নম্বর/ফল',
+      menu: 'আরও',
+      primaryNavLabel: 'প্রধান নেভিগেশন',
+    },
+    classes: {
+      play: 'প্লে',
+      nursery: 'নার্সারি',
+      nurani1: 'নূরানী প্রথম',
+      nurani2: 'নূরানী দ্বিতীয়',
+      nurani3: 'নূরানী তৃতীয়',
+      class4: 'চতুর্থ',
+      class5: 'পঞ্চম',
+      hifz: 'হিফজ বিভাগ',
+    },
+    feeTypes: {
+      monthly: 'মাসিক বেতন',
+      admission: 'ভর্তি ফি',
+      exam: 'পরীক্ষার ফি',
+      books: 'বই ও খাতা',
+    },
+    paymentMethods: {
+      cash: 'নগদ (ক্যাশ)',
+      bkash: 'বিকাশ',
+      nagad: 'নগদ (মোবাইল)',
+      bank: 'ব্যাংক',
+    },
+    noticeCategories: {
+      general: 'সাধারণ নোটিশ',
+      exam: 'পরীক্ষার নোটিশ',
+      meeting: 'সভা ও সমাবেশ',
+      holiday: 'ছুটির নোটিশ',
+    },
+    noticePriorities: {
+      normal: 'সাধারণ',
+      important: 'গুরুত্বপূর্ণ',
+      urgent: 'জরুরি',
+    },
+    home: {
+      greeting: 'আসসালামু আলাইকুম',
+      totalStudents: 'মোট শিক্ষার্থী',
+      todayAttendance: 'আজকের হাজিরা',
+      monthlyCollection: 'মাসিক আদায়',
+      totalDue: 'মোট বকেয়া',
+      quickActions: 'দ্রুত কার্যক্রম',
+      actionAdmission: '+ নতুন ভর্তি',
+      actionCollectFee: 'ফি আদায়',
+      actionAttendance: 'হাজিরা নিন',
+      actionNotice: 'নোটিশ',
+      recentNotices: 'সাম্প্রতিক নোটিশ',
+      viewAll: 'সব দেখুন',
+      noNotices: 'কোনো নোটিশ প্রকাশিত হয়নি।',
+      presentToday: 'উপস্থিত',
+      dueStudentsCount: 'জন বাকি',
+      classOverview: 'শ্রেণিভিত্তিক শিক্ষার্থী',
+      studentsUnit: 'জন',
+      recordsThisMonth: 'টি রসিদ',
+    },
+    students: {
+      title: 'শিক্ষার্থী তালিকা',
+      subtitle: 'ভর্তি, অনুসন্ধান ও শ্রেণিভিত্তিক ব্যবস্থাপনা',
+      addNew: '+ নতুন ভর্তি',
+      editTitle: 'শিক্ষার্থীর তথ্য সম্পাদনা',
+      searchPlaceholder: 'নাম, ভর্তি নং বা মোবাইল নম্বর...',
+      emptyTitle: 'কোনো শিক্ষার্থী পাওয়া যায়নি',
+      emptyBody: 'অনুসন্ধান পরিবর্তন করুন অথবা নতুন শিক্ষার্থী ভর্তি করুন।',
+      name: 'শিক্ষার্থীর নাম',
+      admissionNo: 'ভর্তি নম্বর',
+      classLabel: 'শ্রেণি',
+      roll: 'রোল নম্বর',
+      guardianName: 'অভিভাবকের নাম',
+      phone: 'মোবাইল নম্বর',
+      monthlyFee: 'মাসিক বেতন (৳)',
+      address: 'ঠিকানা',
+      admissionDate: 'ভর্তির তারিখ',
+      paidStatus: 'পরিশোধিত',
+      dueStatus: 'বকেয়া',
+      exportCsv: 'CSV ডাউনলোড',
+      totalCount: 'মোট শিক্ষার্থী',
+      requiredError: 'নাম, শ্রেণি, রোল ও অভিভাবকের তথ্য পূরণ করুন।',
+      callGuardian: 'কল করুন',
+      collectFeeAction: 'ফি নিন',
+      viewDetails: 'বিস্তারিত',
+      deleteConfirm: 'এই শিক্ষার্থীর তথ্য মুছে ফেলতে চান?',
+      autoGeneratedHint: 'খালি রাখলে স্বয়ংক্রিয় নম্বর তৈরি হবে',
+    },
+    attendance: {
+      title: 'দৈনিক হাজিরা',
+      subtitle: 'এক ট্যাপে উপস্থিতি, অনুপস্থিতি ও ছুটি সংরক্ষণ',
+      selectClass: 'শ্রেণি নির্বাচন',
+      selectDate: 'তারিখ',
+      present: 'উপস্থিত',
+      absent: 'অনুপস্থিত',
+      leave: 'ছুটি',
+      unmarked: 'বাকি',
+      markAllPresent: 'সবাই উপস্থিত',
+      saveAttendance: 'হাজিরা সংরক্ষণ করুন',
+      savedToast: 'আজকের হাজিরা সফলভাবে সংরক্ষিত হয়েছে!',
+      noStudentsInClass: 'এই শ্রেণিতে কোনো শিক্ষার্থী ভর্তি নেই।',
+      rollPrefix: 'রোল',
+      summaryTitle: 'হাজিরা সারসংক্ষেপ',
+      rateLabel: 'উপস্থিতির হার',
+    },
+    fees: {
+      title: 'বেতন ও ফি',
+      subtitle: 'ফি আদায়, বকেয়া তালিকা ও প্রিন্টযোগ্য রসিদ',
+      tabCollect: 'ফি আদায়',
+      tabDue: 'বকেয়া তালিকা',
+      tabReceipts: 'রসিদসমূহ',
+      selectStudent: 'শিক্ষার্থী নির্বাচন করুন',
+      selectStudentPlaceholder: '— শিক্ষার্থী বাছাই করুন —',
+      selectMonth: 'মাস',
+      feeType: 'ফি এর ধরন',
+      amount: 'পরিমাণ (৳)',
+      discount: 'ছাড় / মওকুফ (৳)',
+      netPayable: 'মোট পরিশোধিত',
+      paymentMethod: 'পেমেন্ট মাধ্যম',
+      note: 'মন্তব্য (ঐচ্ছিক)',
+      notePlaceholder: 'যেমন: রশিদ বই নং বা বিশেষ তথ্য',
+      recordPayment: 'ফি জমা করুন ও রসিদ দেখুন',
+      paymentSaved: 'ফি সফলভাবে জমা হয়েছে',
+      alreadyPaidHint: 'এই মাসের বেতন ইতোমধ্যে পরিশোধিত হয়েছে।',
+      dueEmptyTitle: 'কোনো বকেয়া নেই!',
+      dueEmptyBody: 'নির্বাচিত মাসের সকল শিক্ষার্থীর বেতন পরিশোধিত হয়েছে।',
+      payNow: 'আদায় করুন',
+      receiptsEmpty: 'এই মাসে এখনো কোনো রসিদ তৈরি হয়নি।',
+      viewReceipt: 'রসিদ দেখুন',
+      collectedLabel: 'মোট আদায়',
+      dueLabel: 'বকেয়া পরিমাণ',
+      dueStudentsLabel: 'বকেয়া শিক্ষার্থী',
+      monthFilter: 'মাস পরিবর্তন',
+      receiptTitle: 'বেতন ও ফি আদায়ের রসিদ',
+      receiptNo: 'রসিদ নং',
+      dateLabel: 'তারিখ',
+      studentNameLabel: 'শিক্ষার্থীর নাম',
+      guardianLabel: 'অভিভাবকের নাম',
+      classRollLabel: 'শ্রেণি ও রোল',
+      monthLabel: 'মাস',
+      methodLabel: 'মাধ্যম',
+      feeDescLabel: 'বিবরণ',
+      totalPaidLabel: 'মোট আদায়',
+      discountLabel: 'ছাড়',
+      collectedByLabel: 'আদায়কারী',
+      guardianSign: 'অভিভাবকের স্বাক্ষর',
+      authoritySign: 'কর্তৃপক্ষের স্বাক্ষর',
+      printButton: 'প্রিন্ট / PDF সংরক্ষণ',
+      thankYouNote: 'জাযাকাল্লাহু খাইরান — আপনার সন্তানের উজ্জ্বল দ্বীনি ভবিষ্যৎ কামনা করি।',
+      selectStudentError: 'অনুগ্রহ করে একজন শিক্ষার্থী নির্বাচন করুন।',
+      invalidAmountError: 'সঠিক টাকার পরিমাণ লিখুন।',
+    },
+    notices: {
+      title: 'নোটিশ ও যোগাযোগ',
+      subtitle: 'নোটিশ প্রকাশ, সম্পাদনা ও অভিভাবককে WhatsApp/SMS বার্তা',
+      addNew: '+ নতুন নোটিশ',
+      editTitle: 'নোটিশ সম্পাদনা',
+      noticeTitle: 'নোটিশের শিরোনাম',
+      noticeBody: 'বিস্তারিত বিবরণ',
+      category: 'ধরন',
+      priority: 'অগ্রাধিকার',
+      date: 'তারিখ',
+      emptyTitle: 'কোনো নোটিশ নেই',
+      emptyBody: 'নতুন নোটিশ প্রকাশ করতে উপরের বাটনে ট্যাপ করুন।',
+      publish: 'প্রকাশ করুন',
+      saveChanges: 'পরিবর্তন সংরক্ষণ করুন',
+      deleteConfirm: 'এই নোটিশটি মুছে ফেলতে চান?',
+      requiredError: 'শিরোনাম ও বিবরণ উভয়ই লিখুন।',
+      sendMessageBtn: 'অভিভাবককে বার্তা পাঠান',
+      shareToGuardian: 'বার্তা পাঠান',
+      filterAll: 'সকল',
+      msgModalTitle: 'অভিভাবককে বার্তা পাঠান',
+      msgRecipientLabel: 'শিক্ষার্থী / অভিভাবক নির্বাচন',
+      msgRecipientPlaceholder: '— শিক্ষার্থী বাছাই করুন —',
+      msgPhoneLabel: 'অভিভাবকের মোবাইল নম্বর',
+      msgLanguageLabel: 'বার্তার ভাষা',
+      msgTemplateLabel: 'বার্তার ধরন',
+      msgTemplateNotice: 'নোটিশ বার্তা',
+      msgTemplateAbsent: 'অনুপস্থিতি বার্তা',
+      msgTemplateFee: 'বেতন তাগিদ',
+      msgTemplateCustom: 'নিজস্ব বার্তা',
+      msgSelectNotice: 'নোটিশ নির্বাচন',
+      msgPreviewLabel: 'বার্তার খসড়া (সম্পাদনা করা যাবে)',
+      msgCopyBtn: 'কপি করুন',
+      msgCopied: 'বার্তা কপি হয়েছে!',
+      msgWhatsAppBtn: 'WhatsApp',
+      msgSmsBtn: 'SMS পাঠান',
+      msgMissingPhone: 'অনুগ্রহ করে অভিভাবকের মোবাইল নম্বর লিখুন।',
+    },
+    menu: {
+      title: 'আরও অপশন',
+      subtitle: 'সকল মডিউল, ভাষা ও সেটিংস',
+      studentsItem: 'শিক্ষার্থী ব্যবস্থাপনা',
+      studentsDesc: 'নতুন ভর্তি, তালিকা, শ্রেণি ফিল্টার ও অনুসন্ধান',
+      staffItem: 'শিক্ষক ও কর্মচারী',
+      staffDesc: 'নিবন্ধন, দৈনিক হাজিরা, বেতন ও ছুটির হিসাব',
+      examsItem: 'পরীক্ষা ও ফলাফল',
+      examsDesc: 'পরীক্ষা তৈরি, নম্বর এন্ট্রি, জিপিএ ও মার্কশিট প্রিন্ট',
+      accountsItem: 'হিসাব (আয় / ব্যয় / দান)',
+      accountsDesc: 'দৈনিক এন্ট্রি, খাতভিত্তিক হিসাব ও মাসিক রিপোর্ট',
+      reportsItem: 'রিপোর্ট ও প্রিন্ট (A4)',
+      reportsDesc: 'শিক্ষার্থী তালিকা, বেতন ও বকেয়া, হাজিরা ও পরীক্ষার রেজাল্ট',
+      noticesItem: 'নোটিশ ও যোগাযোগ',
+      noticesDesc: 'নোটিশ প্রকাশ, অগ্রাধিকার ও অভিভাবককে বার্তা',
+      settingsItem: 'মাদরাসার তথ্য ও সেটিংস',
+      settingsDesc: 'প্রতিষ্ঠানের নাম, ঠিকানা, ফোন ও মাসিক বেতন',
+      languageItem: 'ভাষা নির্বাচন',
+      resetDataItem: 'ডেমো তথ্য রিসেট করুন',
+      resetDataDesc: 'সকল নমুনা শিক্ষার্থী ও হিসাব পুনরায় লোড করুন',
+      resetConfirm: 'সকল বর্তমান তথ্য মুছে প্রাথমিক নমুনা তথ্য লোড করা হবে। এগিয়ে যাবেন?',
+      resetDone: 'ডেমো তথ্য পুনরায় লোড হয়েছে।',
+      appSection: 'অ্যাপ ও ভাষা',
+      managementSection: 'মাদরাসা ব্যবস্থাপনা',
+      accountSection: 'অ্যাকাউন্ট',
+      backToMenu: 'মেনুতে ফিরুন',
+      installTitle: 'মোবাইলে অ্যাপ ইনস্টল করুন',
+      installDesc: 'দ্রুত ব্যবহার ও অফলাইন সুবিধার জন্য হোম স্ক্রিনে যুক্ত করুন',
+      installedLabel: 'ইনস্টল করা আছে',
+      authorityUser: 'প্রধান কর্তৃপক্ষ',
+    },
+    exams: {
+      title: 'পরীক্ষা ও ফলাফল',
+      subtitle: 'নম্বর এন্ট্রি, স্বয়ংক্রিয় GPA, মেধাক্রম ও A4 মার্কশিট',
+      createNew: '+ নতুন পরীক্ষা',
+      emptyTitle: 'কোনো পরীক্ষা তৈরি করা হয়নি',
+      emptyBody: 'নতুন পরীক্ষা তৈরি করে বিষয়ভিত্তিক নম্বর ও মার্কশিট তৈরি করুন।',
+      examTitle: 'পরীক্ষার নাম',
+      examTitlePlaceholder: 'যেমন: বার্ষিক মূল্যায়ন পরীক্ষা ২০২৬',
+      classLabel: 'শ্রেণি',
+      termLabel: 'পরীক্ষার ধরন / টার্ম',
+      termPlaceholder: 'যেমন: ষাণ্মাসিক / বার্ষিক',
+      dateLabel: 'তারিখ',
+      subjectsLabel: 'বিষয়সমূহ',
+      subjectName: 'বিষয়ের নাম',
+      fullMarks: 'পূর্ণমান',
+      passMarks: 'পাস',
+      addSubject: '+ বিষয় যোগ করুন',
+      createError: 'পরীক্ষার নাম ও অন্তত একটি সঠিক বিষয় লিখুন।',
+      subjectCountUnit: 'টি বিষয়',
+      deleteConfirm: 'এই পরীক্ষা ও এর সকল নম্বর মুছে ফেলতে চান?',
+      backToExams: 'সকল পরীক্ষায় ফিরুন',
+      tabMarks: 'নম্বর এন্ট্রি',
+      tabResults: 'ফলাফল ও মেধাক্রম',
+      selectStudent: 'শিক্ষার্থী নির্বাচন',
+      prevStudent: 'পূর্ববর্তী',
+      nextStudent: 'পরবর্তী',
+      saveMarks: 'নম্বর সংরক্ষণ করুন',
+      marksSaved: 'শিক্ষার্থীর নম্বর সফলভাবে সংরক্ষিত হয়েছে!',
+      printMarksheet: 'মার্কশিট প্রিন্ট (A4)',
+      noStudentsInClass: 'এই শ্রেণিতে কোনো শিক্ষার্থী ভর্তি নেই।',
+      totalMarks: 'মোট নম্বর',
+      percentage: 'শতকরা',
+      gpaLabel: 'জিপিএ',
+      gradeLabel: 'গ্রেড',
+      meritLabel: 'মেধাক্রম',
+      statusLabel: 'অবস্থা',
+      passedLabel: 'উত্তীর্ণ',
+      failedLabel: 'অকৃতকার্য',
+      pendingLabel: 'বাকি',
+      examineesLabel: 'শিক্ষার্থী',
+      gradedLabel: 'নম্বর যুক্ত',
+      passCountLabel: 'উত্তীর্ণ',
+      highestGpaLabel: 'সর্বোচ্চ GPA',
+      obtainedPlaceholder: '০',
+      actionMarksheet: 'মার্কশিট',
+      passShort: 'পাস',
+      failShort: 'ফেল',
+      enterMarksHint: 'প্রতিটি বিষয়ের প্রাপ্ত নম্বর লিখুন — মোট, GPA ও মেধাক্রম স্বয়ংক্রিয়ভাবে হিসাব হবে।',
+      rankTitle: 'মেধা তালিকা',
+    },
+    accounts: {
+      title: 'হিসাব ও আয়-ব্যয়',
+      subtitle: 'আয়, দান-সদকা ও ব্যয়ের দৈনিক এন্ট্রি এবং মাসিক রিপোর্ট',
+      income: 'মোট আয়',
+      donation: 'মোট দান',
+      expense: 'মোট ব্যয়',
+      netBalance: 'নিট স্থিতি',
+      surplus: 'উদ্বৃত্ত',
+      deficit: 'ঘাটতি',
+      tabEntry: 'দৈনিক এন্ট্রি',
+      tabLedger: 'লেনদেন তালিকা',
+      tabReport: 'মাসিক রিপোর্ট',
+      typeLabel: 'হিসাবের ধরন',
+      categoryLabel: 'খাত / ক্যাটাগরি',
+      amountLabel: 'টাকার পরিমাণ (৳)',
+      dateLabel: 'তারিখ',
+      methodLabel: 'মাধ্যম',
+      partyLabel: 'দাতা / উৎস / প্রাপক',
+      partyPlaceholderIncome: 'যেমন: বিভাগ বা ব্যক্তির নাম',
+      partyPlaceholderDonation: 'যেমন: দাতার নাম (অথবা নাম প্রকাশে অনিচ্ছুক)',
+      partyPlaceholderExpense: 'যেমন: দোকান, শিক্ষক বা প্রতিষ্ঠানের নাম',
+      noteLabel: 'মন্তব্য (ঐচ্ছিক)',
+      notePlaceholder: 'সংক্ষিপ্ত বিবরণ লিখুন',
+      saveEntry: 'হিসাব সংরক্ষণ করুন',
+      entrySaved: 'নতুন হিসাব সফলভাবে সংরক্ষিত হয়েছে!',
+      invalidAmount: 'অনুগ্রহ করে সঠিক টাকার পরিমাণ লিখুন।',
+      filterAll: 'সকল',
+      searchPlaceholder: 'দাতা, প্রাপক বা মন্তব্য খুঁজুন...',
+      emptyLedger: 'নির্বাচিত মাসে কোনো হিসাব পাওয়া যায়নি।',
+      exportCsv: 'CSV ডাউনলোড',
+      deleteConfirm: 'এই হিসাবের এন্ট্রি মুছে ফেলতে চান?',
+      reportTitle: 'মাসিক আয়-ব্যয় ও দান বিবরণী',
+      reportSubtitle: 'মাদরাসা হিসাব সারাংশ রিপোর্ট',
+      printReport: 'প্রিন্ট / PDF রিপোর্ট',
+      incomeBreakdown: 'আয়ের খাতভিত্তিক বিবরণ',
+      donationBreakdown: 'দান ও সদকার খাতভিত্তিক বিবরণ',
+      expenseBreakdown: 'ব্যয়ের খাতভিত্তিক বিবরণ',
+      totalIncomeAndDonation: 'সর্বমোট প্রাপ্তি (আয় + দান)',
+      feeModuleRef: 'বেতন/ফি মডিউলে এই মাসে সংগৃহীত',
+      noDataForCategory: 'এই মাসে কোনো এন্ট্রি নেই।',
+      entriesUnit: 'টি এন্ট্রি',
+      preparedBy: 'হিসাবরক্ষক / কোষাধ্যক্ষ',
+      approvedBy: 'মুহতামিম / সভাপতি',
+      categories: {
+        student_fee: 'ছাত্র বেতন ও ফি',
+        admission_fee: 'ভর্তি ও ফরম ফি',
+        exam_fee: 'পরীক্ষার ফি',
+        books_sale: 'বই-খাতা বিক্রয়',
+        other_income: 'অন্যান্য আয়',
+        zakat: 'যাকাত',
+        lillah_fund: 'লিল্লাহ ফান্ড',
+        sadaqah: 'সদকা ও সাধারণ দান',
+        fitrah: 'ফিতরা',
+        construction: 'মাদরাসা নির্মাণ তহবিল',
+        salary: 'শিক্ষক ও স্টাফ বেতন',
+        rent_utility: 'ভাড়া ও বিদ্যুৎ/গ্যাস',
+        food_boarding: 'খাবার ও আবাসিক বাজার',
+        books_print: 'ছাপা ও স্টেশনারি',
+        maintenance: 'মেরামত ও রক্ষণাবেক্ষণ',
+        other_expense: 'অন্যান্য ব্যয়',
+      },
+    },
+    settings: {
+      title: 'মাদরাসার তথ্য',
+      subtitle: 'রসিদ ও হেডারে প্রদর্শিত তথ্য পরিবর্তন করুন',
+      madrasahNameBn: 'মাদরাসার নাম (বাংলা)',
+      madrasahNameAr: 'মাদরাসার নাম (আরবি)',
+      madrasahNameEn: 'মাদরাসার নাম (ইংরেজি)',
+      addressBn: 'ঠিকানা (বাংলা)',
+      addressAr: 'ঠিকানা (আরবি)',
+      addressEn: 'ঠিকানা (ইংরেজি)',
+      phone: 'যোগাযোগের নম্বর',
+      principal: 'মুহতামিম / দায়িত্বপ্রাপ্ত',
+      established: 'স্থাপিত সন',
+      defaultFee: 'ডিফল্ট মাসিক বেতন (৳)',
+      savedMsg: 'মাদরাসার তথ্য হালনাগাদ হয়েছে।',
+      backupTitle: 'ব্যাকআপ ও রিস্টোর',
+      backupSubtitle: 'সকল মাদরাসা তথ্য JSON ফাইল হিসেবে ফোনে সংরক্ষণ করুন এবং যেকোনো সময় ফিরিয়ে আনুন।',
+      exportBackup: 'ব্যাকআপ ডাউনলোড (JSON)',
+      importBackup: 'ব্যাকআপ ইমপোর্ট করুন',
+      exportSuccess: 'ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে।',
+      importSuccess: 'সকল তথ্য সফলভাবে রিস্টোর হয়েছে!',
+      importError: 'ফাইলটি সঠিক ব্যাকআপ JSON নয়। অনুগ্রহ করে এই অ্যাপ থেকে ডাউনলোড করা ফাইল নির্বাচন করুন।',
+      restoreConfirmTitle: 'ব্যাকআপ রিস্টোর নিশ্চিত করুন',
+      restoreConfirmBody: 'এই ফাইলের তথ্য দিয়ে বর্তমান সকল তথ্য প্রতিস্থাপিত হবে। এগিয়ে যাবেন?',
+      restoreConfirmBtn: 'হ্যাঁ, রিস্টোর করুন',
+      backupDateLabel: 'ব্যাকআপের তারিখ',
+      backupSummaryStudents: 'শিক্ষার্থী',
+      backupSummaryStaff: 'শিক্ষক/স্টাফ',
+      backupSummaryReceipts: 'ফি রসিদ',
+      backupSummaryExams: 'পরীক্ষা',
+      backupSummaryAccounts: 'হিসাব',
+      backupSummaryNotices: 'নোটিশ',
+    },
+    staff: {
+      title: 'শিক্ষক ও কর্মচারী',
+      subtitle: 'নিবন্ধন, দৈনিক হাজিরা, বেতন লগ ও ছুটির ব্যালেন্স',
+      tabDirectory: 'তালিকা ও ছুটি',
+      tabAttendance: 'হাজিরা',
+      tabSalary: 'বেতন হিসাব',
+      addNew: '+ নতুন নিবন্ধন',
+      editTitle: 'শিক্ষক/কর্মচারীর তথ্য সম্পাদনা',
+      name: 'নাম',
+      designation: 'পদবি',
+      designationPlaceholder: 'যেমন: সিনিয়র শিক্ষক (নূরানী)',
+      phone: 'মোবাইল নম্বর',
+      monthlySalary: 'মাসিক বেতন (৳)',
+      joiningDate: 'যোগদানের তারিখ',
+      leaveQuota: 'বার্ষিক ছুটি (দিন)',
+      annualLeaveUnit: 'দিন/বছর',
+      usedLeave: 'ব্যবহৃত',
+      remainingLeave: 'অবশিষ্ট',
+      leaveBalanceTitle: 'ছুটির হিসাব',
+      callAction: 'কল',
+      paySalaryAction: 'বেতন দিন',
+      emptyTitle: 'কোনো শিক্ষক বা কর্মচারী নিবন্ধিত নেই',
+      emptyBody: 'নতুন শিক্ষক বা কর্মচারী যুক্ত করতে উপরের বাটনে ট্যাপ করুন।',
+      requiredError: 'নাম, পদবি ও মোবাইল নম্বর অবশ্যই পূরণ করুন।',
+      deleteConfirm: 'এই শিক্ষক/কর্মচারীর তথ্য মুছে ফেলতে চান?',
+      selectDate: 'তারিখ নির্বাচন',
+      markAllPresent: 'সবাই উপস্থিত',
+      saveAttendance: 'হাজিরা সংরক্ষণ করুন',
+      attendanceSaved: 'শিক্ষক ও কর্মচারীদের হাজিরা সংরক্ষিত হয়েছে!',
+      present: 'উপস্থিত',
+      absent: 'অনুপস্থিত',
+      leave: 'ছুটি',
+      rateLabel: 'উপস্থিতির হার',
+      salaryMonthLabel: 'বেতনের মাস',
+      totalPayroll: 'মোট বেতন',
+      salaryPaidTotal: 'পরিশোধিত',
+      salaryDueTotal: 'বাকি',
+      selectStaff: 'শিক্ষক / কর্মচারী নির্বাচন',
+      selectStaffPlaceholder: '— বাছাই করুন —',
+      amountLabel: 'বেতনের পরিমাণ (৳)',
+      methodLabel: 'মাধ্যম',
+      noteLabel: 'মন্তব্য (ঐচ্ছিক)',
+      notePlaceholder: 'যেমন: বোনাস বা অগ্রিম সমন্বয়',
+      recordSalary: 'বেতন পরিশোধ নথিভুক্ত করুন',
+      salarySaved: 'বেতন পরিশোধ সফলভাবে সংরক্ষিত হয়েছে!',
+      salaryError: 'শিক্ষক/কর্মচারী এবং সঠিক টাকার পরিমাণ নির্বাচন করুন।',
+      alreadyPaidHint: 'এই মাসের বেতন ইতোমধ্যে পরিশোধ করা হয়েছে।',
+      salaryHistoryTitle: 'বেতন পরিশোধের ইতিহাস',
+      noSalaryHistory: 'নির্বাচিত মাসে এখনো কোনো বেতন পরিশোধ হয়নি।',
+      deleteSalaryConfirm: 'এই বেতন পরিশোধের এন্ট্রি মুছে ফেলতে চান?',
+      paidStatus: 'পরিশোধিত',
+      dueStatus: 'বাকি',
+      daysUnit: 'দিন',
+      joinedLabel: 'যোগদান',
+      totalStaff: 'মোট সদস্য',
+    },
+    reports: {
+      title: 'রিপোর্ট ও প্রিন্ট',
+      subtitle: 'পরিষ্কার A4 প্রিন্ট-রেডি রিপোর্ট ও PDF সংরক্ষণ',
+      printBtn: 'প্রিন্ট / PDF সংরক্ষণ (A4)',
+      tabStudents: 'শিক্ষার্থী তালিকা',
+      tabFees: 'বেতন ও বকেয়া',
+      tabAttendance: 'মাসিক হাজিরা',
+      tabExams: 'পরীক্ষার রেজাল্ট',
+      filterClass: 'শ্রেণি নির্বাচন',
+      filterMonth: 'মাস নির্বাচন',
+      selectExam: 'পরীক্ষা নির্বাচন',
+      reportDate: 'প্রিন্টের তারিখ',
+      serialNo: 'ক্রম',
+      admissionNo: 'ভর্তি নং',
+      rollNo: 'রোল',
+      studentName: 'শিক্ষার্থীর নাম',
+      classLabel: 'শ্রেণি',
+      guardianName: 'অভিভাবকের নাম',
+      phone: 'মোবাইল',
+      monthlyFee: 'মাসিক বেতন',
+      paidAmount: 'আদায়',
+      dueAmount: 'বকেয়া',
+      status: 'অবস্থা',
+      method: 'মাধ্যম',
+      paidStatus: 'পরিশোধিত',
+      dueStatus: 'বকেয়া',
+      partialStatus: 'আংশিক',
+      presentDays: 'উপস্থিত',
+      absentDays: 'অনুপস্থিত',
+      leaveDays: 'ছুটি',
+      totalMarkedDays: 'মোট দিন',
+      attendancePct: 'হার (%)',
+      recordedDaysLabel: 'নথিভুক্ত দিন',
+      avgAttendanceLabel: 'গড় উপস্থিতি',
+      totalStudentsLabel: 'মোট শিক্ষার্থী',
+      totalExpectedFee: 'নির্ধারিত মোট বেতন',
+      totalCollectedLabel: 'মোট আদায়',
+      totalDueLabel: 'মোট বকেয়া',
+      collectionRateLabel: 'আদায়ের হার',
+      totalPresentCount: 'মোট উপস্থিতি',
+      totalAbsentCount: 'মোট অনুপস্থিতি',
+      totalLeaveCount: 'মোট ছুটি',
+      studentListTitle: 'শিক্ষার্থী তালিকা প্রতিবেদন',
+      feeReportTitle: 'মাসিক বেতন আদায় ও বকেয়া প্রতিবেদন',
+      attendanceReportTitle: 'মাসিক হাজিরা সারসংক্ষেপ প্রতিবেদন',
+      examResultTitle: 'পরীক্ষার ফলাফল ও মেধা তালিকা (ট্যাবুলেশন শিট)',
+      noStudentsFound: 'নির্বাচিত শ্রেণিতে কোনো শিক্ষার্থী নেই।',
+      noAttendanceData: 'এই মাসে এখনো কোনো হাজিরা সংরক্ষিত হয়নি।',
+      noExamsFound: 'কোনো পরীক্ষা তৈরি করা হয়নি',
+      noExamsBody: 'প্রথমে "পরীক্ষা ও ফলাফল" মডিউল থেকে একটি পরীক্ষা তৈরি করুন।',
+      totalRowLabel: 'সর্বমোট',
+      totalMarksCol: 'মোট নম্বর',
+      percentCol: 'শতকরা',
+      gpaCol: 'GPA',
+      gradeCol: 'গ্রেড',
+      meritCol: 'মেধাক্রম',
+      resultCol: 'ফলাফল',
+      passedLabel: 'উত্তীর্ণ',
+      failedLabel: 'অকৃতকার্য',
+      pendingLabel: 'বাকি',
+      openMarksheet: 'মার্কশিট',
+      openMarksheetHint: 'যেকোনো শিক্ষার্থীর ব্যক্তিগত A4 বাংলা মার্কশিট দেখতে "মার্কশিট" বাটনে ট্যাপ করুন।',
+      accountantSign: 'হিসাবরক্ষক / কোষাধ্যক্ষের স্বাক্ষর',
+      principalSign: 'মুহতামিম / অধ্যক্ষের স্বাক্ষর',
+      establishedLabel: 'স্থাপিত',
+      phoneLabel: 'মোবাইল',
+      footerNote: 'সফটওয়্যার কর্তৃক প্রস্তুতকৃত দাপ্তরিক প্রতিবেদন',
+      examExamineesLabel: 'পরীক্ষার্থী',
+      examGradedLabel: 'নম্বর এন্ট্রিকৃত',
+      examPassRateLabel: 'পাসের হার',
+      examTopGpaLabel: 'সর্বোচ্চ GPA',
+      printA4Note: 'A4 পোর্ট্রেট প্রিন্টের জন্য প্রস্তুত',
+    },
+    auth: {
+      selectRoleLabel: 'পদবি / ভূমিকা নির্বাচন করুন',
+      roleAdmin: 'মুহতামিম / অ্যাডমিন',
+      roleAccountant: 'হিসাবরক্ষক',
+      roleTeacher: 'শিক্ষক',
+      roleAdminDesc: 'সকল মডিউল ও সেটিংসে পূর্ণ প্রবেশাধিকার',
+      roleAccountantDesc: 'শুধুমাত্র বেতন/ফি ও হিসাব বিভাগ',
+      roleTeacherDesc: 'শুধুমাত্র হাজিরা ও পরীক্ষার নম্বর এন্ট্রি',
+      loginHintCredentials: 'ইউজারনেম ও পিন',
+      lockApp: 'অ্যাপ লক করুন',
+      lockAppDesc: 'সুরক্ষার জন্য লগইন স্ক্রিনে ফিরে যান',
+      changePinTitle: 'পাসওয়ার্ড / পিন পরিবর্তন',
+      changePinSubtitle: 'অ্যাডমিন, হিসাবরক্ষক ও শিক্ষকের লগইন পিন/পাসওয়ার্ড হালনাগাদ করুন',
+      targetRoleLabel: 'কোন ভূমিকার পাসওয়ার্ড পরিবর্তন করবেন',
+      usernameLabel: 'ইউজারনেম',
+      currentPinLabel: 'বর্তমান অ্যাডমিন পাসওয়ার্ড / পিন',
+      newPinLabel: 'নতুন পাসওয়ার্ড / পিন',
+      confirmPinLabel: 'নতুন পাসওয়ার্ড / পিন নিশ্চিত করুন',
+      savePinBtn: 'পাসওয়ার্ড / পিন সংরক্ষণ করুন',
+      pinSavedMsg: 'পাসওয়ার্ড / পিন সফলভাবে হালনাগাদ হয়েছে!',
+      pinMismatchError: 'নতুন পাসওয়ার্ড ও নিশ্চিতকরণ মেলেনি।',
+      pinLengthError: 'পাসওয়ার্ড / পিন কমপক্ষে ৪ অক্ষর বা সংখ্যার হতে হবে।',
+      pinWrongCurrentError: 'বর্তমান পাসওয়ার্ড / পিন সঠিক নয়।',
+      pinPlaceholder: 'কমপক্ষে ৪ অক্ষর বা সংখ্যা',
+      adminOwnPinHint: 'অ্যাডমিন পিন পরিবর্তনের জন্য বর্তমান পিন প্রয়োজন।',
+      resetStaffPinHint: 'মুহতামিম সরাসরি হিসাবরক্ষক বা শিক্ষকের পিন রিসেট করতে পারেন।',
+      restrictedTeacherNotice: 'শিক্ষক মোড — হাজিরা ও নম্বর এন্ট্রির জন্য সীমিত প্রবেশাধিকার।',
+      marksEntryLabel: 'নম্বর এন্ট্রি ও ফলাফল',
+    },
+    printPreview: {
+      modalTitle: 'প্রিন্ট / PDF প্রিভিউ',
+      openNewTabBtn: 'নতুন ট্যাবে প্রিন্ট',
+      downloadPdfBtn: 'PDF ডাউনলোড',
+      generatingPdf: 'PDF তৈরি হচ্ছে...',
+      standalonePrintBtn: 'প্রিন্ট / PDF সংরক্ষণ',
+      openedNewTabMsg: 'নতুন ট্যাবে খোলা হয়েছে। না খুললে পাশের বাটনে ট্যাপ করুন।',
+      openLinkFallback: 'আবার খুলুন',
+      pdfDownloadedMsg: 'PDF ফাইল সফলভাবে ডাউনলোড হয়েছে।',
+      htmlFallbackMsg: 'অফলাইন বিকল্প হিসেবে প্রিন্টযোগ্য HTML ফাইল ডাউনলোড হয়েছে। ফাইলটি খুলে প্রিন্ট বা Save as PDF করুন।',
+      exportErrorMsg: 'ফাইল তৈরি করা যায়নি। দয়া করে নতুন ট্যাবে প্রিন্ট চেষ্টা করুন।',
+    },
+    sync: {
+      onlineSynced: 'অনলাইন ও সিঙ্কড',
+      syncing: 'সিঙ্ক হচ্ছে...',
+      offline: 'অফলাইন মোড',
+      cardTitle: 'ক্লাউড সিঙ্ক (Firebase Firestore)',
+      cardSubtitle: 'সব তথ্য লোকাল স্টোরেজে দ্রুত সংরক্ষিত থাকে এবং ইন্টারনেট থাকলে স্বয়ংক্রিয়ভাবে ক্লাউডে সিঙ্ক হয়।',
+      syncNowBtn: 'এখনই সিঙ্ক করুন',
+      syncingBtn: 'সিঙ্ক হচ্ছে...',
+      lastSyncedLabel: 'সর্বশেষ সিঙ্ক',
+      neverSynced: 'এখনও সিঙ্ক হয়নি',
+      projectLabel: 'ফায়ারবেস প্রোজেক্ট',
+      offlineCacheReady: 'অফলাইন পারসিস্টেন্স সক্রিয় — ইন্টারনেট ছাড়াও কাজ করবে।',
+      offlineQueueHint: 'অফলাইনে করা সব পরিবর্তন ইন্টারনেট ফিরলে স্বয়ংক্রিয়ভাবে আপলোড হবে।',
+      permissionErrorHint: 'ফায়ারস্টোর পারমিশন পাওয়া যায়নি। অনুগ্রহ করে Firebase Console-এ সঠিক Security Rules পেস্ট করুন।',
+      syncSuccessMsg: 'ক্লাউডের সাথে সফলভাবে সিঙ্ক সম্পন্ন হয়েছে।',
+      seededSuccessMsg: 'প্রাথমিক তথ্য সফলভাবে ক্লাউডে আপলোড ও সিঙ্ক হয়েছে।',
+      syncOfflineMsg: 'এখন অফলাইন মোডে আছে। ইন্টারনেট সংযোগ ফিরলে আবার চেষ্টা করুন।',
+      pendingChangesLabel: 'অপেক্ষমাণ পরিবর্তন সিঙ্ক হচ্ছে...',
+      mergedSuccessMsg: 'লোকাল ও ক্লাউড তথ্য একত্রিত (মার্জ) করে Firestore-এ সিঙ্ক হয়েছে।',
+      pushAllBtn: 'সব লোকাল তথ্য আপলোড',
+      pushingAllBtn: 'আপলোড হচ্ছে...',
+      pushAllSuccessMsg: 'সফলভাবে Firestore-এ আপলোড হয়েছে:',
+      pushAllPartialMsg: 'আংশিক আপলোড সম্পন্ন — সফল / ব্যর্থ:',
+      syncedStudentsLabel: 'সিঙ্কড শিক্ষার্থী (লোকাল / ক্লাউড)',
+    },
+  },
+  ar: {
+    appName: 'مدرسة السيدة سمية (رضي الله عنها) النورانية',
+    appShortName: 'مدرسة سمية',
+    authorityLabel: 'بوابة إدارة المدرسة',
+    bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    loginTitle: 'دخول الإدارة',
+    loginSubtitle: 'تسجيل الدخول إلى نظام إدارة مدرسة السيدة سمية النورانية',
+    username: 'اسم المستخدم',
+    password: 'كلمة المرور',
+    usernamePlaceholder: 'أدخل admin',
+    passwordPlaceholder: 'أدخل كلمة المرور',
+    loginButton: 'تسجيل الدخول',
+    loginHintTitle: 'بيانات الدخول التجريبية',
+    loginHintBody: 'المستخدم: admin  ·  كلمة المرور: 1234',
+    loginError: 'اسم المستخدم أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.',
+    fillDemo: 'تعبئة البيانات التجريبية',
+    logout: 'تسجيل الخروج',
+    logoutConfirm: 'هل تريد تسجيل الخروج؟',
+    offlineBanner: 'وضع عدم الاتصال — يتم عرض البيانات المحفوظة',
+    installApp: 'تثبيت التطبيق',
+    installIOS: 'تثبيت على آيفون',
+    iosGuideTitle: 'التثبيت على iPhone / iPad',
+    iosGuideStep1: '١. اضغط على زر المشاركة (Share) في متصفح Safari.',
+    iosGuideStep2: '٢. مرّر للأسفل واختر "إضافة إلى الشاشة الرئيسية".',
+    close: 'إغلاق',
+    cancel: 'إلغاء',
+    save: 'حفظ',
+    delete: 'حذف',
+    edit: 'تعديل',
+    search: 'بحث',
+    allClasses: 'جميع الصفوف',
+    confirmDelete: 'تأكيد الحذف',
+    savedSuccessfully: 'تم الحفظ بنجاح',
+    nav: {
+      home: 'الرئيسية',
+      attendance: 'الحضور',
+      fees: 'الرسوم',
+      accounts: 'الحسابات',
+      marks: 'الدرجات',
+      menu: 'المزيد',
+      primaryNavLabel: 'التنقل الرئيسي',
+    },
+    classes: {
+      play: 'التمهيدي',
+      nursery: 'الحضانة',
+      nurani1: 'النوراني الأول',
+      nurani2: 'النوراني الثاني',
+      nurani3: 'النوراني الثالث',
+      class4: 'الرابع',
+      class5: 'الخامس',
+      hifz: 'قسم الحفظ',
+    },
+    feeTypes: {
+      monthly: 'الرسوم الشهرية',
+      admission: 'رسوم القبول',
+      exam: 'رسوم الاختبار',
+      books: 'الكتب والقرطاسية',
+    },
+    paymentMethods: {
+      cash: 'نقداً',
+      bkash: 'بي كاش (bKash)',
+      nagad: 'ناجاد (Nagad)',
+      bank: 'تحويل بنكي',
+    },
+    noticeCategories: {
+      general: 'إعلان عام',
+      exam: 'إعلان اختبار',
+      meeting: 'اجتماع',
+      holiday: 'إعلان إجازة',
+    },
+    noticePriorities: {
+      normal: 'عادي',
+      important: 'مهم',
+      urgent: 'عاجل',
+    },
+    home: {
+      greeting: 'السلام عليكم ورحمة الله',
+      totalStudents: 'إجمالي الطلاب',
+      todayAttendance: 'حضور اليوم',
+      monthlyCollection: 'تحصيل الشهر',
+      totalDue: 'إجمالي المتأخرات',
+      quickActions: 'إجراءات سريعة',
+      actionAdmission: '+ قبول جديد',
+      actionCollectFee: 'تحصيل الرسوم',
+      actionAttendance: 'رصد الحضور',
+      actionNotice: 'الإعلانات',
+      recentNotices: 'أحدث الإعلانات',
+      viewAll: 'عرض الكل',
+      noNotices: 'لا توجد إعلانات حالياً.',
+      presentToday: 'حاضر',
+      dueStudentsCount: 'طلاب متأخرون',
+      classOverview: 'توزيع الطلاب حسب الصف',
+      studentsUnit: 'طالب',
+      recordsThisMonth: 'إيصال',
+    },
+    students: {
+      title: 'قائمة الطلاب',
+      subtitle: 'القبول والبحث والتصفية حسب الصف',
+      addNew: '+ قبول جديد',
+      editTitle: 'تعديل بيانات الطالب',
+      searchPlaceholder: 'الاسم، رقم القبول أو الهاتف...',
+      emptyTitle: 'لم يتم العثور على طلاب',
+      emptyBody: 'غيّر كلمة البحث أو قم بإضافة طالب جديد.',
+      name: 'اسم الطالب',
+      admissionNo: 'رقم القبول',
+      classLabel: 'الصف',
+      roll: 'رقم القيد',
+      guardianName: 'اسم ولي الأمر',
+      phone: 'رقم الهاتف',
+      monthlyFee: 'الرسوم الشهرية (৳)',
+      address: 'العنوان',
+      admissionDate: 'تاريخ القبول',
+      paidStatus: 'مدفوع',
+      dueStatus: 'مستحق',
+      exportCsv: 'تصدير CSV',
+      totalCount: 'إجمالي الطلاب',
+      requiredError: 'يرجى إكمال الاسم والصف ورقم القيد وبيانات ولي الأمر.',
+      callGuardian: 'اتصال',
+      collectFeeAction: 'تحصيل',
+      viewDetails: 'التفاصيل',
+      deleteConfirm: 'هل تريد حذف بيانات هذا الطالب؟',
+      autoGeneratedHint: 'يُنشأ تلقائياً إذا تُرك فارغاً',
+    },
+    attendance: {
+      title: 'الحضور اليومي',
+      subtitle: 'سجّل الحضور والغياب والإجازة بضغطة واحدة',
+      selectClass: 'اختر الصف',
+      selectDate: 'التاريخ',
+      present: 'حاضر',
+      absent: 'غائب',
+      leave: 'إجازة',
+      unmarked: 'غير مسجّل',
+      markAllPresent: 'تحضير الجميع',
+      saveAttendance: 'حفظ الحضور',
+      savedToast: 'تم حفظ حضور اليوم بنجاح!',
+      noStudentsInClass: 'لا يوجد طلاب في هذا الصف.',
+      rollPrefix: 'رقم',
+      summaryTitle: 'ملخص الحضور',
+      rateLabel: 'نسبة الحضور',
+    },
+    fees: {
+      title: 'الرسوم والإيصالات',
+      subtitle: 'تحصيل الرسوم وقائمة المتأخرات وطباعة الإيصال',
+      tabCollect: 'تحصيل الرسوم',
+      tabDue: 'المتأخرات',
+      tabReceipts: 'الإيصالات',
+      selectStudent: 'اختر الطالب',
+      selectStudentPlaceholder: '— اختر طالباً —',
+      selectMonth: 'الشهر',
+      feeType: 'نوع الرسم',
+      amount: 'المبلغ (৳)',
+      discount: 'الخصم (৳)',
+      netPayable: 'صافي المدفوع',
+      paymentMethod: 'طريقة الدفع',
+      note: 'ملاحظة (اختياري)',
+      notePlaceholder: 'مثال: رقم الدفتر أو ملاحظة خاصة',
+      recordPayment: 'حفظ الدفع وعرض الإيصال',
+      paymentSaved: 'تم تسجيل الدفع بنجاح',
+      alreadyPaidHint: 'تم دفع الرسوم الشهرية لهذا الشهر مسبقاً.',
+      dueEmptyTitle: 'لا توجد متأخرات!',
+      dueEmptyBody: 'تم سداد رسوم جميع الطلاب لهذا الشهر.',
+      payNow: 'تحصيل الآن',
+      receiptsEmpty: 'لا توجد إيصالات مسجلة لهذا الشهر.',
+      viewReceipt: 'عرض الإيصال',
+      collectedLabel: 'إجمالي المحصّل',
+      dueLabel: 'المبلغ المستحق',
+      dueStudentsLabel: 'طلاب متأخرون',
+      monthFilter: 'الشهر',
+      receiptTitle: 'إيصال سداد الرسوم',
+      receiptNo: 'رقم الإيصال',
+      dateLabel: 'التاريخ',
+      studentNameLabel: 'اسم الطالب',
+      guardianLabel: 'ولي الأمر',
+      classRollLabel: 'الصف والرقم',
+      monthLabel: 'عن شهر',
+      methodLabel: 'طريقة الدفع',
+      feeDescLabel: 'البيان',
+      totalPaidLabel: 'المبلغ المدفوع',
+      discountLabel: 'الخصم',
+      collectedByLabel: 'المحصّل',
+      guardianSign: 'توقيع ولي الأمر',
+      authoritySign: 'توقيع الإدارة',
+      printButton: 'طباعة / حفظ PDF',
+      thankYouNote: 'جزاكم الله خيراً — نسأل الله التوفيق والهداية لأبنائنا.',
+      selectStudentError: 'يرجى اختيار طالب أولاً.',
+      invalidAmountError: 'يرجى إدخال مبلغ صحيح.',
+    },
+    notices: {
+      title: 'الإعلانات والتواصل',
+      subtitle: 'نشر وتعديل الإعلانات وإرسال رسائل لأولياء الأمور',
+      addNew: '+ إعلان جديد',
+      editTitle: 'تعديل الإعلان',
+      noticeTitle: 'عنوان الإعلان',
+      noticeBody: 'تفاصيل الإعلان',
+      category: 'الفئة',
+      priority: 'الأولوية',
+      date: 'التاريخ',
+      emptyTitle: 'لا توجد إعلانات',
+      emptyBody: 'اضغط على الزر أعلاه لنشر إعلان جديد.',
+      publish: 'نشر الإعلان',
+      saveChanges: 'حفظ التعديلات',
+      deleteConfirm: 'هل تريد حذف هذا الإعلان؟',
+      requiredError: 'يرجى إدخال العنوان والتفاصيل.',
+      sendMessageBtn: 'إرسال رسالة لولي الأمر',
+      shareToGuardian: 'إرسال رسالة',
+      filterAll: 'الكل',
+      msgModalTitle: 'إرسال رسالة لولي الأمر',
+      msgRecipientLabel: 'اختر الطالب / ولي الأمر',
+      msgRecipientPlaceholder: '— اختر طالباً —',
+      msgPhoneLabel: 'رقم هاتف ولي الأمر',
+      msgLanguageLabel: 'لغة الرسالة',
+      msgTemplateLabel: 'قالب الرسالة',
+      msgTemplateNotice: 'إرسال إعلان',
+      msgTemplateAbsent: 'تنبيه غياب',
+      msgTemplateFee: 'تذكير بالرسوم',
+      msgTemplateCustom: 'رسالة مخصصة',
+      msgSelectNotice: 'اختر الإعلان',
+      msgPreviewLabel: 'نص الرسالة (قابل للتعديل)',
+      msgCopyBtn: 'نسخ الرسالة',
+      msgCopied: 'تم نسخ الرسالة!',
+      msgWhatsAppBtn: 'واتساب',
+      msgSmsBtn: 'رسالة SMS',
+      msgMissingPhone: 'يرجى إدخال رقم هاتف ولي الأمر.',
+    },
+    menu: {
+      title: 'المزيد',
+      subtitle: 'الإدارة واللغة والإعدادات',
+      studentsItem: 'إدارة الطلاب',
+      studentsDesc: 'القبول الجديد، القائمة، البحث والتصفية',
+      staffItem: 'المعلمون والموظفون',
+      staffDesc: 'التسجيل، الحضور اليومي، الرواتب ورصيد الإجازات',
+      examsItem: 'الاختبارات والنتائج',
+      examsDesc: 'إنشاء اختبار، رصد الدرجات، المعدل وطباعة الشهادة',
+      accountsItem: 'الحسابات (إيراد / مصروف / تبرع)',
+      accountsDesc: 'إدخال يومي وتصنيف وتقرير شهري',
+      reportsItem: 'التقارير والطباعة (A4)',
+      reportsDesc: 'قائمة الطلاب والرسوم والحضور والنتائج للطباعة',
+      noticesItem: 'الإعلانات والتواصل',
+      noticesDesc: 'إدارة الإعلانات والتواصل مع أولياء الأمور',
+      settingsItem: 'بيانات المدرسة والإعدادات',
+      settingsDesc: 'الاسم، العنوان، الهاتف والرسوم الافتراضية',
+      languageItem: 'اللغة',
+      resetDataItem: 'إعادة ضبط البيانات التجريبية',
+      resetDataDesc: 'استعادة قائمة الطلاب والسجلات الأولية',
+      resetConfirm: 'سيتم حذف البيانات الحالية وإعادة تحميل البيانات التجريبية. متابعة؟',
+      resetDone: 'تمت إعادة ضبط البيانات التجريبية.',
+      appSection: 'التطبيق واللغة',
+      managementSection: 'إدارة المدرسة',
+      accountSection: 'الحساب',
+      backToMenu: 'العودة للقائمة',
+      installTitle: 'تثبيت التطبيق على الجوال',
+      installDesc: 'أضف التطبيق إلى الشاشة الرئيسية للوصول السريع',
+      installedLabel: 'مثبّت بالفعل',
+      authorityUser: 'المسؤول الإداري',
+    },
+    exams: {
+      title: 'الاختبارات والنتائج',
+      subtitle: 'رصد الدرجات وحساب المعدل والترتيب وكشف الدرجات A4',
+      createNew: '+ اختبار جديد',
+      emptyTitle: 'لا توجد اختبارات بعد',
+      emptyBody: 'أنشئ اختباراً جديداً لإدخال الدرجات وإصدار كشوف النتائج.',
+      examTitle: 'اسم الاختبار',
+      examTitlePlaceholder: 'مثال: الاختبار النصفي ٢٠٢٦',
+      classLabel: 'الصف',
+      termLabel: 'الفصل / الفترة',
+      termPlaceholder: 'مثال: نصفي / نهائي',
+      dateLabel: 'التاريخ',
+      subjectsLabel: 'المواد الدراسية',
+      subjectName: 'اسم المادة',
+      fullMarks: 'الدرجة العظمى',
+      passMarks: 'النجاح',
+      addSubject: '+ إضافة مادة',
+      createError: 'أدخل اسم الاختبار ومادة واحدة على الأقل.',
+      subjectCountUnit: 'مواد',
+      deleteConfirm: 'هل تريد حذف هذا الاختبار وجميع درجاته؟',
+      backToExams: 'العودة للاختبارات',
+      tabMarks: 'رصد الدرجات',
+      tabResults: 'النتائج والترتيب',
+      selectStudent: 'اختر الطالب',
+      prevStudent: 'السابق',
+      nextStudent: 'التالي',
+      saveMarks: 'حفظ الدرجات',
+      marksSaved: 'تم حفظ درجات الطالب بنجاح!',
+      printMarksheet: 'طباعة كشف الدرجات (A4)',
+      noStudentsInClass: 'لا يوجد طلاب في هذا الصف.',
+      totalMarks: 'المجموع',
+      percentage: 'النسبة',
+      gpaLabel: 'المعدل GPA',
+      gradeLabel: 'التقدير',
+      meritLabel: 'الترتيب',
+      statusLabel: 'الحالة',
+      passedLabel: 'ناجح',
+      failedLabel: 'راسب',
+      pendingLabel: 'قيد الرصد',
+      examineesLabel: 'الطلاب',
+      gradedLabel: 'مرصود',
+      passCountLabel: 'ناجح',
+      highestGpaLabel: 'أعلى معدل',
+      obtainedPlaceholder: '٠',
+      actionMarksheet: 'الكشف',
+      passShort: 'ناجح',
+      failShort: 'راسب',
+      enterMarksHint: 'أدخل درجة كل مادة وسيتم حساب المجموع والمعدل والترتيب تلقائياً.',
+      rankTitle: 'قائمة الأوائل والترتيب',
+    },
+    accounts: {
+      title: 'الحسابات والإيرادات والمصروفات',
+      subtitle: 'تسجيل يومي للإيرادات والتبرعات والمصروفات مع تقرير شهري',
+      income: 'إجمالي الإيرادات',
+      donation: 'إجمالي التبرعات',
+      expense: 'إجمالي المصروفات',
+      netBalance: 'صافي الرصيد',
+      surplus: 'فائض',
+      deficit: 'عجز',
+      tabEntry: 'إدخال يومي',
+      tabLedger: 'سجل المعاملات',
+      tabReport: 'التقرير الشهري',
+      typeLabel: 'نوع المعاملة',
+      categoryLabel: 'الفئة',
+      amountLabel: 'المبلغ (৳)',
+      dateLabel: 'التاريخ',
+      methodLabel: 'طريقة الدفع',
+      partyLabel: 'المتبرع / المصدر / المستفيد',
+      partyPlaceholderIncome: 'مثال: اسم القسم أو المصدر',
+      partyPlaceholderDonation: 'مثال: اسم المتبرع أو فاعل خير',
+      partyPlaceholderExpense: 'مثال: اسم المتجر أو المعلم',
+      noteLabel: 'ملاحظة (اختياري)',
+      notePlaceholder: 'اكتب وصفاً مختصراً',
+      saveEntry: 'حفظ المعاملة',
+      entrySaved: 'تم حفظ المعاملة بنجاح!',
+      invalidAmount: 'يرجى إدخال مبلغ صحيح.',
+      filterAll: 'الكل',
+      searchPlaceholder: 'بحث بالاسم أو الملاحظة...',
+      emptyLedger: 'لا توجد معاملات لهذا الشهر.',
+      exportCsv: 'تصدير CSV',
+      deleteConfirm: 'هل تريد حذف هذه المعاملة؟',
+      reportTitle: 'التقرير المالي الشهري',
+      reportSubtitle: 'ملخص الإيرادات والتبرعات والمصروفات',
+      printReport: 'طباعة / PDF',
+      incomeBreakdown: 'تفصيل الإيرادات حسب الفئة',
+      donationBreakdown: 'تفصيل التبرعات حسب الفئة',
+      expenseBreakdown: 'تفصيل المصروفات حسب الفئة',
+      totalIncomeAndDonation: 'إجمالي المقبوضات (إيراد + تبرع)',
+      feeModuleRef: 'المحصل في وحدة الرسوم لهذا الشهر',
+      noDataForCategory: 'لا توجد معاملات هذا الشهر.',
+      entriesUnit: 'معاملات',
+      preparedBy: 'أمين الصندوق',
+      approvedBy: 'المدير / الرئيس',
+      categories: {
+        student_fee: 'رسوم الطلاب',
+        admission_fee: 'رسوم القبول',
+        exam_fee: 'رسوم الاختبارات',
+        books_sale: 'بيع الكتب',
+        other_income: 'إيرادات أخرى',
+        zakat: 'زكاة',
+        lillah_fund: 'صندوق لله / رعاية',
+        sadaqah: 'صدقة وتبرع عام',
+        fitrah: 'صدقة الفطر',
+        construction: 'صندوق البناء',
+        salary: 'رواتب المعلمين والموظفين',
+        rent_utility: 'الإيجار والكهرباء والغاز',
+        food_boarding: 'الطعام والسكن الداخلي',
+        books_print: 'الطباعة والقرطاسية',
+        maintenance: 'الصيانة والإصلاح',
+        other_expense: 'مصروفات أخرى',
+      },
+    },
+    settings: {
+      title: 'بيانات المدرسة',
+      subtitle: 'تحديث المعلومات التي تظهر في الإيصالات والترويسة',
+      madrasahNameBn: 'اسم المدرسة (بالبنغالية)',
+      madrasahNameAr: 'اسم المدرسة (بالعربية)',
+      madrasahNameEn: 'اسم المدرسة (بالإنجليزية)',
+      addressBn: 'العنوان (بالبنغالية)',
+      addressAr: 'العنوان (بالعربية)',
+      addressEn: 'العنوان (بالإنجليزية)',
+      phone: 'رقم التواصل',
+      principal: 'المدير / المسؤول',
+      established: 'سنة التأسيس',
+      defaultFee: 'الرسوم الشهرية الافتراضية (৳)',
+      savedMsg: 'تم تحديث بيانات المدرسة بنجاح.',
+      backupTitle: 'النسخ الاحتياطي والاستعادة',
+      backupSubtitle: 'صدّر جميع بيانات المدرسة كملف JSON إلى هاتفك واستعدها في أي وقت.',
+      exportBackup: 'تنزيل النسخة الاحتياطية (JSON)',
+      importBackup: 'استيراد نسخة احتياطية',
+      exportSuccess: 'تم تنزيل ملف النسخة الاحتياطية بنجاح.',
+      importSuccess: 'تمت استعادة جميع البيانات بنجاح!',
+      importError: 'ملف غير صالح. يرجى اختيار ملف JSON احتياطي تم تصديره من هذا التطبيق.',
+      restoreConfirmTitle: 'تأكيد استعادة النسخة الاحتياطية',
+      restoreConfirmBody: 'سيتم استبدال جميع البيانات الحالية بمحتوى هذا الملف. هل تريد المتابعة؟',
+      restoreConfirmBtn: 'نعم، استعادة',
+      backupDateLabel: 'تاريخ النسخة',
+      backupSummaryStudents: 'طلاب',
+      backupSummaryStaff: 'الموظفون',
+      backupSummaryReceipts: 'إيصالات',
+      backupSummaryExams: 'اختبارات',
+      backupSummaryAccounts: 'حسابات',
+      backupSummaryNotices: 'إعلانات',
+    },
+    staff: {
+      title: 'المعلمون والموظفون',
+      subtitle: 'التسجيل والحضور اليومي وسجل الرواتب ورصيد الإجازات',
+      tabDirectory: 'القائمة والإجازات',
+      tabAttendance: 'الحضور',
+      tabSalary: 'الرواتب',
+      addNew: '+ تسجيل جديد',
+      editTitle: 'تعديل بيانات المعلم/الموظف',
+      name: 'الاسم',
+      designation: 'المسمى الوظيفي',
+      designationPlaceholder: 'مثال: معلم أول (النوراني)',
+      phone: 'رقم الهاتف',
+      monthlySalary: 'الراتب الشهري (৳)',
+      joiningDate: 'تاريخ الانضمام',
+      leaveQuota: 'الإجازات السنوية (أيام)',
+      annualLeaveUnit: 'يوم/سنة',
+      usedLeave: 'مستخدم',
+      remainingLeave: 'متبقي',
+      leaveBalanceTitle: 'رصيد الإجازات',
+      callAction: 'اتصال',
+      paySalaryAction: 'صرف راتب',
+      emptyTitle: 'لا يوجد معلمون أو موظفون بعد',
+      emptyBody: 'اضغط على الزر أعلاه لتسجيل معلم أو موظف جديد.',
+      requiredError: 'يرجى إدخال الاسم والمسمى الوظيفي ورقم الهاتف.',
+      deleteConfirm: 'هل تريد حذف هذا السجل؟',
+      selectDate: 'اختر التاريخ',
+      markAllPresent: 'تحضير الجميع',
+      saveAttendance: 'حفظ الحضور',
+      attendanceSaved: 'تم حفظ حضور المعلمين والموظفين بنجاح!',
+      present: 'حاضر',
+      absent: 'غائب',
+      leave: 'إجازة',
+      rateLabel: 'نسبة الحضور',
+      salaryMonthLabel: 'شهر الراتب',
+      totalPayroll: 'إجمالي الرواتب',
+      salaryPaidTotal: 'المدفوع',
+      salaryDueTotal: 'المتبقي',
+      selectStaff: 'اختر المعلم / الموظف',
+      selectStaffPlaceholder: '— اختر —',
+      amountLabel: 'مبلغ الراتب (৳)',
+      methodLabel: 'طريقة الدفع',
+      noteLabel: 'ملاحظة (اختياري)',
+      notePlaceholder: 'مثال: مكافأة أو سلفة',
+      recordSalary: 'تسجيل صرف الراتب',
+      salarySaved: 'تم تسجيل صرف الراتب بنجاح!',
+      salaryError: 'يرجى اختيار الموظف وإدخال مبلغ صحيح.',
+      alreadyPaidHint: 'تم صرف راتب هذا الشهر مسبقاً.',
+      salaryHistoryTitle: 'سجل الرواتب المدفوعة',
+      noSalaryHistory: 'لا توجد مدفوعات رواتب لهذا الشهر.',
+      deleteSalaryConfirm: 'هل تريد حذف سجل صرف الراتب هذا؟',
+      paidStatus: 'مدفوع',
+      dueStatus: 'مستحق',
+      daysUnit: 'يوم',
+      joinedLabel: 'انضم في',
+      totalStaff: 'الإجمالي',
+    },
+    reports: {
+      title: 'التقارير والطباعة',
+      subtitle: 'تقارير جاهزة للطباعة بمقاس A4 وحفظ PDF',
+      printBtn: 'طباعة / حفظ PDF (A4)',
+      tabStudents: 'قائمة الطلاب',
+      tabFees: 'الرسوم والمتأخرات',
+      tabAttendance: 'ملخص الحضور',
+      tabExams: 'نتائج الاختبارات',
+      filterClass: 'اختر الصف',
+      filterMonth: 'اختر الشهر',
+      selectExam: 'اختر الاختبار',
+      reportDate: 'تاريخ الطباعة',
+      serialNo: 'م',
+      admissionNo: 'رقم القبول',
+      rollNo: 'القيد',
+      studentName: 'اسم الطالب',
+      classLabel: 'الصف',
+      guardianName: 'ولي الأمر',
+      phone: 'الهاتف',
+      monthlyFee: 'الرسوم الشهرية',
+      paidAmount: 'المدفوع',
+      dueAmount: 'المتبقي',
+      status: 'الحالة',
+      method: 'الطريقة',
+      paidStatus: 'مدفوع',
+      dueStatus: 'مستحق',
+      partialStatus: 'جزئي',
+      presentDays: 'حاضر',
+      absentDays: 'غائب',
+      leaveDays: 'إجازة',
+      totalMarkedDays: 'إجمالي الأيام',
+      attendancePct: 'النسبة (%)',
+      recordedDaysLabel: 'الأيام المسجلة',
+      avgAttendanceLabel: 'متوسط الحضور',
+      totalStudentsLabel: 'إجمالي الطلاب',
+      totalExpectedFee: 'إجمالي الرسوم المطلوبة',
+      totalCollectedLabel: 'إجمالي المحصّل',
+      totalDueLabel: 'إجمالي المتأخرات',
+      collectionRateLabel: 'نسبة التحصيل',
+      totalPresentCount: 'إجمالي الحضور',
+      totalAbsentCount: 'إجمالي الغياب',
+      totalLeaveCount: 'إجمالي الإجازات',
+      studentListTitle: 'تقرير قائمة الطلاب',
+      feeReportTitle: 'تقرير تحصيل الرسوم الشهرية والمتأخرات',
+      attendanceReportTitle: 'تقرير ملخص الحضور الشهري',
+      examResultTitle: 'كشف نتائج الاختبار والترتيب العام',
+      noStudentsFound: 'لا يوجد طلاب في هذا الصف.',
+      noAttendanceData: 'لا توجد سجلات حضور لهذا الشهر بعد.',
+      noExamsFound: 'لا توجد اختبارات بعد',
+      noExamsBody: 'أنشئ اختباراً أولاً من وحدة "الاختبارات والنتائج".',
+      totalRowLabel: 'الإجمالي',
+      totalMarksCol: 'المجموع',
+      percentCol: 'النسبة',
+      gpaCol: 'GPA',
+      gradeCol: 'التقدير',
+      meritCol: 'الترتيب',
+      resultCol: 'النتيجة',
+      passedLabel: 'ناجح',
+      failedLabel: 'راسب',
+      pendingLabel: 'قيد الرصد',
+      openMarksheet: 'الشهادة',
+      openMarksheetHint: 'اضغط على "الشهادة" لفتح وطباعة كشف الدرجات الفردي بمقاس A4.',
+      accountantSign: 'توقيع المحاسب / أمين الصندوق',
+      principalSign: 'توقيع المدير / رئيس المدرسة',
+      establishedLabel: 'تأسست',
+      phoneLabel: 'هاتف',
+      footerNote: 'تقرير رسمي صادر عن نظام إدارة المدرسة',
+      examExamineesLabel: 'الطلاب',
+      examGradedLabel: 'المرصود',
+      examPassRateLabel: 'نسبة النجاح',
+      examTopGpaLabel: 'أعلى معدل',
+      printA4Note: 'جاهز للطباعة بمقاس A4 عمودي',
+    },
+    auth: {
+      selectRoleLabel: 'اختر الصلاحية / الدور',
+      roleAdmin: 'المدير / المشرف العام',
+      roleAccountant: 'المحاسب',
+      roleTeacher: 'المعلم',
+      roleAdminDesc: 'صلاحية كاملة لجميع الأقسام والإعدادات',
+      roleAccountantDesc: 'الرسوم والحسابات فقط',
+      roleTeacherDesc: 'الحضور ورصد الدرجات فقط',
+      loginHintCredentials: 'بيانات الدخول',
+      lockApp: 'قفل التطبيق',
+      lockAppDesc: 'العودة فوراً إلى شاشة الدخول للحماية',
+      changePinTitle: 'تغيير كلمة المرور / رمز PIN',
+      changePinSubtitle: 'تحديث بيانات الدخول للمدير والمحاسب والمعلم',
+      targetRoleLabel: 'اختر الحساب المراد تحديثه',
+      usernameLabel: 'اسم المستخدم',
+      currentPinLabel: 'كلمة مرور المدير الحالية',
+      newPinLabel: 'كلمة المرور / الرمز الجديد',
+      confirmPinLabel: 'تأكيد كلمة المرور / الرمز',
+      savePinBtn: 'حفظ كلمة المرور / PIN',
+      pinSavedMsg: 'تم تحديث كلمة المرور / رمز PIN بنجاح!',
+      pinMismatchError: 'كلمتا المرور غير متطابقتين.',
+      pinLengthError: 'يجب أن تتكون كلمة المرور من ٤ أحرف أو أرقام على الأقل.',
+      pinWrongCurrentError: 'كلمة المرور الحالية غير صحيحة.',
+      pinPlaceholder: '٤ أحرف أو أرقام على الأقل',
+      adminOwnPinHint: 'يلزم إدخال كلمة مرور المدير الحالية لتغييرها.',
+      resetStaffPinHint: 'يمكن للمدير إعادة تعيين رمز المحاسب أو المعلم مباشرة.',
+      restrictedTeacherNotice: 'وضع المعلم — وصول محدود للحضور ورصد الدرجات.',
+      marksEntryLabel: 'رصد الدرجات والنتائج',
+    },
+    printPreview: {
+      modalTitle: 'معاينة الطباعة / PDF',
+      openNewTabBtn: 'فتح في تبويب للطباعة',
+      downloadPdfBtn: 'تنزيل PDF',
+      generatingPdf: 'جارٍ إنشاء PDF...',
+      standalonePrintBtn: 'طباعة / حفظ PDF',
+      openedNewTabMsg: 'تم الفتح في تبويب جديد. إذا لم يفتح، اضغط على الرابط بجانبه.',
+      openLinkFallback: 'افتح الرابط',
+      pdfDownloadedMsg: 'تم تنزيل ملف PDF بنجاح.',
+      htmlFallbackMsg: 'تم تنزيل ملف HTML جاهز للطباعة كبديل. افتحه ثم اختر طباعة أو حفظ كـ PDF.',
+      exportErrorMsg: 'تعذر التصدير. يرجى تجربة الفتح في تبويب جديد للطباعة.',
+    },
+    sync: {
+      onlineSynced: 'متصل ومتزامن',
+      syncing: 'جارٍ المزامنة...',
+      offline: 'وضع عدم الاتصال',
+      cardTitle: 'المزامنة السحابية (Firebase Firestore)',
+      cardSubtitle: 'تُحفظ البيانات فورياً على الجهاز وتتم مزامنتها تلقائياً مع السحابة عند توفر الإنترنت.',
+      syncNowBtn: 'زامن الآن',
+      syncingBtn: 'جارٍ المزامنة...',
+      lastSyncedLabel: 'آخر مزامنة',
+      neverSynced: 'لم تتم المزامنة بعد',
+      projectLabel: 'مشروع Firebase',
+      offlineCacheReady: 'التخزين دون اتصال مفعّل — يعمل التطبيق حتى بدون إنترنت.',
+      offlineQueueHint: 'التعديلات المحفوظة دون اتصال ستُرفع تلقائياً عند عودة الشبكة.',
+      permissionErrorHint: 'تم رفض الوصول لـ Firestore. يرجى لصق قواعد الأمان الصحيحة في وحدة تحكم Firebase.',
+      syncSuccessMsg: 'تمت المزامنة مع السحابة بنجاح.',
+      seededSuccessMsg: 'تم رفع البيانات الأولية ومزامنتها مع السحابة بنجاح.',
+      syncOfflineMsg: 'التطبيق يعمل دون اتصال حالياً. حاول مجدداً عند عودة الإنترنت.',
+      pendingChangesLabel: 'جارٍ مزامنة التغييرات المعلّقة...',
+      mergedSuccessMsg: 'تم دمج البيانات المحلية والسحابية ومزامنتها مع Firestore.',
+      pushAllBtn: 'رفع كل البيانات المحلية',
+      pushingAllBtn: 'جارٍ الرفع...',
+      pushAllSuccessMsg: 'تم الرفع إلى Firestore بنجاح:',
+      pushAllPartialMsg: 'تم الرفع جزئياً — ناجح / فاشل:',
+      syncedStudentsLabel: 'الطلاب المتزامنون (محلي / سحابي)',
+    },
+  },
+  en: {
+    appName: 'Hazrat Sumaiya (RA) Nurani Madrasah',
+    appShortName: 'Sumaiya Nurani',
+    authorityLabel: 'Authority Management Portal',
+    bismillah: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    loginTitle: 'Authority Sign In',
+    loginSubtitle: 'Sign in to manage Hazrat Sumaiya (RA) Nurani Madrasah',
+    username: 'Username',
+    password: 'Password',
+    usernamePlaceholder: 'Enter admin',
+    passwordPlaceholder: 'Enter password',
+    loginButton: 'Sign In',
+    loginHintTitle: 'Demo Login Credentials',
+    loginHintBody: 'Username: admin  ·  Password: 1234',
+    loginError: 'Invalid username or password. Please try again.',
+    fillDemo: 'Fill Demo Login',
+    logout: 'Log Out',
+    logoutConfirm: 'Are you sure you want to log out?',
+    offlineBanner: 'Offline mode — showing saved local data',
+    installApp: 'Install App',
+    installIOS: 'Install on iPhone',
+    iosGuideTitle: 'Install on iPhone / iPad',
+    iosGuideStep1: '1. Tap the Share button in Safari toolbar.',
+    iosGuideStep2: '2. Scroll down and tap "Add to Home Screen".',
+    close: 'Close',
+    cancel: 'Cancel',
+    save: 'Save',
+    delete: 'Delete',
+    edit: 'Edit',
+    search: 'Search',
+    allClasses: 'All Classes',
+    confirmDelete: 'Confirm',
+    savedSuccessfully: 'Saved successfully',
+    nav: {
+      home: 'Home',
+      attendance: 'Attendance',
+      fees: 'Fees',
+      accounts: 'Accounts',
+      marks: 'Marks',
+      menu: 'Menu',
+      primaryNavLabel: 'Primary Navigation',
+    },
+    classes: {
+      play: 'Play',
+      nursery: 'Nursery',
+      nurani1: 'Nurani One',
+      nurani2: 'Nurani Two',
+      nurani3: 'Nurani Three',
+      class4: 'Four',
+      class5: 'Five',
+      hifz: 'Hifz Section',
+    },
+    feeTypes: {
+      monthly: 'Monthly Fee',
+      admission: 'Admission Fee',
+      exam: 'Exam Fee',
+      books: 'Books & Stationery',
+    },
+    paymentMethods: {
+      cash: 'Cash',
+      bkash: 'bKash',
+      nagad: 'Nagad',
+      bank: 'Bank Transfer',
+    },
+    noticeCategories: {
+      general: 'General Notice',
+      exam: 'Exam Notice',
+      meeting: 'Meeting',
+      holiday: 'Holiday Notice',
+    },
+    noticePriorities: {
+      normal: 'Normal',
+      important: 'Important',
+      urgent: 'Urgent',
+    },
+    home: {
+      greeting: 'Assalamu Alaikum',
+      totalStudents: 'Total Students',
+      todayAttendance: "Today's Attendance",
+      monthlyCollection: 'Monthly Collection',
+      totalDue: 'Total Due Fees',
+      quickActions: 'Quick Actions',
+      actionAdmission: '+ New Admission',
+      actionCollectFee: 'Collect Fee',
+      actionAttendance: 'Take Attendance',
+      actionNotice: 'Notices',
+      recentNotices: 'Recent Notices',
+      viewAll: 'View All',
+      noNotices: 'No notices published yet.',
+      presentToday: 'present',
+      dueStudentsCount: 'students due',
+      classOverview: 'Students by Class',
+      studentsUnit: 'students',
+      recordsThisMonth: 'receipts',
+    },
+    students: {
+      title: 'Students',
+      subtitle: 'Admission, search, and class directory',
+      addNew: '+ New Admission',
+      editTitle: 'Edit Student Details',
+      searchPlaceholder: 'Search name, admission no, or phone...',
+      emptyTitle: 'No students found',
+      emptyBody: 'Try a different search or admit a new student.',
+      name: 'Student Name',
+      admissionNo: 'Admission No',
+      classLabel: 'Class',
+      roll: 'Roll No',
+      guardianName: 'Guardian Name',
+      phone: 'Phone Number',
+      monthlyFee: 'Monthly Fee (৳)',
+      address: 'Address',
+      admissionDate: 'Admission Date',
+      paidStatus: 'Paid',
+      dueStatus: 'Due',
+      exportCsv: 'Export CSV',
+      totalCount: 'Total Students',
+      requiredError: 'Please fill name, class, roll, and guardian details.',
+      callGuardian: 'Call',
+      collectFeeAction: 'Collect Fee',
+      viewDetails: 'Details',
+      deleteConfirm: 'Delete this student record?',
+      autoGeneratedHint: 'Leave blank to auto-generate',
+    },
+    attendance: {
+      title: 'Daily Attendance',
+      subtitle: 'Tap to mark Present, Absent, or Leave',
+      selectClass: 'Select Class',
+      selectDate: 'Date',
+      present: 'Present',
+      absent: 'Absent',
+      leave: 'Leave',
+      unmarked: 'Unmarked',
+      markAllPresent: 'Mark All Present',
+      saveAttendance: 'Save Attendance',
+      savedToast: 'Attendance saved successfully!',
+      noStudentsInClass: 'No students enrolled in this class.',
+      rollPrefix: 'Roll',
+      summaryTitle: 'Attendance Summary',
+      rateLabel: 'Attendance Rate',
+    },
+    fees: {
+      title: 'Fees & Receipts',
+      subtitle: 'Collect monthly fees, track dues, and print receipts',
+      tabCollect: 'Collect Fee',
+      tabDue: 'Due List',
+      tabReceipts: 'Receipts',
+      selectStudent: 'Select Student',
+      selectStudentPlaceholder: '— Choose a student —',
+      selectMonth: 'Month',
+      feeType: 'Fee Type',
+      amount: 'Amount (৳)',
+      discount: 'Discount (৳)',
+      netPayable: 'Net Paid',
+      paymentMethod: 'Payment Method',
+      note: 'Note (Optional)',
+      notePlaceholder: 'e.g., Receipt book ref or remark',
+      recordPayment: 'Save Payment & View Receipt',
+      paymentSaved: 'Payment recorded successfully',
+      alreadyPaidHint: 'Monthly fee for this month is already recorded.',
+      dueEmptyTitle: 'No dues remaining!',
+      dueEmptyBody: 'All students have paid for the selected month.',
+      payNow: 'Collect',
+      receiptsEmpty: 'No receipts recorded for this month.',
+      viewReceipt: 'View Receipt',
+      collectedLabel: 'Collected',
+      dueLabel: 'Total Due',
+      dueStudentsLabel: 'Due Students',
+      monthFilter: 'Month',
+      receiptTitle: 'Fee Payment Receipt',
+      receiptNo: 'Receipt No',
+      dateLabel: 'Date',
+      studentNameLabel: 'Student Name',
+      guardianLabel: 'Guardian',
+      classRollLabel: 'Class & Roll',
+      monthLabel: 'Month',
+      methodLabel: 'Method',
+      feeDescLabel: 'Description',
+      totalPaidLabel: 'Total Paid',
+      discountLabel: 'Discount',
+      collectedByLabel: 'Collected By',
+      guardianSign: "Guardian's Signature",
+      authoritySign: "Authority's Signature",
+      printButton: 'Print / Save as PDF',
+      thankYouNote: 'JazakAllahu Khairan — Thank you for your timely payment.',
+      selectStudentError: 'Please select a student.',
+      invalidAmountError: 'Please enter a valid amount.',
+    },
+    notices: {
+      title: 'Notices & Communication',
+      subtitle: 'Publish notices with priority and message guardians',
+      addNew: '+ New Notice',
+      editTitle: 'Edit Notice',
+      noticeTitle: 'Notice Title',
+      noticeBody: 'Details',
+      category: 'Category',
+      priority: 'Priority',
+      date: 'Date',
+      emptyTitle: 'No notices yet',
+      emptyBody: 'Tap the button above to publish a notice.',
+      publish: 'Publish',
+      saveChanges: 'Save Changes',
+      deleteConfirm: 'Delete this notice?',
+      requiredError: 'Please enter both title and details.',
+      sendMessageBtn: 'Send Message to Guardian',
+      shareToGuardian: 'Send Message',
+      filterAll: 'All',
+      msgModalTitle: 'Send Message to Guardian',
+      msgRecipientLabel: 'Select Student / Guardian',
+      msgRecipientPlaceholder: '— Choose a student —',
+      msgPhoneLabel: 'Guardian Phone Number',
+      msgLanguageLabel: 'Message Language',
+      msgTemplateLabel: 'Message Template',
+      msgTemplateNotice: 'Notice',
+      msgTemplateAbsent: 'Absence Alert',
+      msgTemplateFee: 'Fee Reminder',
+      msgTemplateCustom: 'Custom',
+      msgSelectNotice: 'Select Notice',
+      msgPreviewLabel: 'Message Preview (Editable)',
+      msgCopyBtn: 'Copy Message',
+      msgCopied: 'Message copied!',
+      msgWhatsAppBtn: 'WhatsApp',
+      msgSmsBtn: 'Send SMS',
+      msgMissingPhone: 'Please enter the guardian phone number.',
+    },
+    menu: {
+      title: 'Menu',
+      subtitle: 'Modules, language, and settings',
+      studentsItem: 'Students Directory',
+      studentsDesc: 'Admissions, search, and class filtering',
+      staffItem: 'Teachers & Staff',
+      staffDesc: 'Registration, attendance, salary log & leave balance',
+      examsItem: 'Exams & Results',
+      examsDesc: 'Create exams, enter marks, GPA, merit & A4 marksheet',
+      accountsItem: 'Accounts (Income/Expense)',
+      accountsDesc: 'Daily entry, donations & monthly summary report',
+      reportsItem: 'Reports & Print (A4)',
+      reportsDesc: 'Student list, fees, attendance & exam marksheets',
+      noticesItem: 'Notices & Communication',
+      noticesDesc: 'Notices, priority & guardian WhatsApp/SMS',
+      settingsItem: 'Madrasah Profile & Settings',
+      settingsDesc: 'Name, address, contact phone, and default fee',
+      languageItem: 'Language',
+      resetDataItem: 'Reset Demo Data',
+      resetDataDesc: 'Restore initial sample students and records',
+      resetConfirm: 'Replace all current data with sample demo records?',
+      resetDone: 'Demo data restored.',
+      appSection: 'App & Language',
+      managementSection: 'Management',
+      accountSection: 'Account',
+      backToMenu: 'Back to Menu',
+      installTitle: 'Install Mobile App',
+      installDesc: 'Add to your home screen for quick offline access',
+      installedLabel: 'Already Installed',
+      authorityUser: 'Madrasah Authority',
+    },
+    exams: {
+      title: 'Exams & Results',
+      subtitle: 'Enter marks, auto GPA, merit position & A4 Bengali marksheet',
+      createNew: '+ New Exam',
+      emptyTitle: 'No exams created yet',
+      emptyBody: 'Create an exam to enter subject marks and print marksheets.',
+      examTitle: 'Exam Title',
+      examTitlePlaceholder: 'e.g., Annual Assessment 2026',
+      classLabel: 'Class',
+      termLabel: 'Term',
+      termPlaceholder: 'e.g., Mid-Term / Annual',
+      dateLabel: 'Date',
+      subjectsLabel: 'Subjects',
+      subjectName: 'Subject Name',
+      fullMarks: 'Full',
+      passMarks: 'Pass',
+      addSubject: '+ Add Subject',
+      createError: 'Enter an exam title and at least one valid subject.',
+      subjectCountUnit: 'subjects',
+      deleteConfirm: 'Delete this exam and all entered marks?',
+      backToExams: 'Back to Exams',
+      tabMarks: 'Enter Marks',
+      tabResults: 'Results & Merit',
+      selectStudent: 'Select Student',
+      prevStudent: 'Prev',
+      nextStudent: 'Next',
+      saveMarks: 'Save Marks',
+      marksSaved: 'Student marks saved successfully!',
+      printMarksheet: 'Print Marksheet (A4)',
+      noStudentsInClass: 'No students enrolled in this class.',
+      totalMarks: 'Total',
+      percentage: 'Percent',
+      gpaLabel: 'GPA',
+      gradeLabel: 'Grade',
+      meritLabel: 'Merit',
+      statusLabel: 'Status',
+      passedLabel: 'Passed',
+      failedLabel: 'Failed',
+      pendingLabel: 'Pending',
+      examineesLabel: 'Students',
+      gradedLabel: 'Graded',
+      passCountLabel: 'Passed',
+      highestGpaLabel: 'Top GPA',
+      obtainedPlaceholder: '0',
+      actionMarksheet: 'Marksheet',
+      passShort: 'Pass',
+      failShort: 'Fail',
+      enterMarksHint: 'Enter obtained marks — total, GPA, and merit position update automatically.',
+      rankTitle: 'Merit Ranking',
+    },
+    accounts: {
+      title: 'Accounts & Finance',
+      subtitle: 'Income, donations, expenses, and monthly summary report',
+      income: 'Income',
+      donation: 'Donations',
+      expense: 'Expenses',
+      netBalance: 'Net Balance',
+      surplus: 'Surplus',
+      deficit: 'Deficit',
+      tabEntry: 'Daily Entry',
+      tabLedger: 'Transactions',
+      tabReport: 'Monthly Report',
+      typeLabel: 'Entry Type',
+      categoryLabel: 'Category',
+      amountLabel: 'Amount (৳)',
+      dateLabel: 'Date',
+      methodLabel: 'Method',
+      partyLabel: 'Donor / Source / Payee',
+      partyPlaceholderIncome: 'e.g., Section or payer name',
+      partyPlaceholderDonation: 'e.g., Donor name or Anonymous',
+      partyPlaceholderExpense: 'e.g., Vendor, teacher, or biller',
+      noteLabel: 'Note (Optional)',
+      notePlaceholder: 'Add a short remark',
+      saveEntry: 'Save Entry',
+      entrySaved: 'Account entry saved successfully!',
+      invalidAmount: 'Please enter a valid amount.',
+      filterAll: 'All',
+      searchPlaceholder: 'Search donor, payee, or note...',
+      emptyLedger: 'No account entries recorded for this month.',
+      exportCsv: 'Export CSV',
+      deleteConfirm: 'Delete this account entry?',
+      reportTitle: 'Monthly Accounts Summary',
+      reportSubtitle: 'Income, Donations & Expense Statement',
+      printReport: 'Print / PDF Report',
+      incomeBreakdown: 'Income by Category',
+      donationBreakdown: 'Donations by Category',
+      expenseBreakdown: 'Expenses by Category',
+      totalIncomeAndDonation: 'Total Receipts (Income + Donations)',
+      feeModuleRef: 'Collected in Fees module this month',
+      noDataForCategory: 'No entries this month.',
+      entriesUnit: 'entries',
+      preparedBy: 'Treasurer / Accountant',
+      approvedBy: 'Principal / President',
+      categories: {
+        student_fee: 'Student Tuition Fees',
+        admission_fee: 'Admission & Forms',
+        exam_fee: 'Exam Fees',
+        books_sale: 'Books & Stationery Sale',
+        other_income: 'Other Income',
+        zakat: 'Zakat',
+        lillah_fund: 'Lillah Fund',
+        sadaqah: 'Sadaqah & General Donation',
+        fitrah: 'Fitrah',
+        construction: 'Madrasah Construction Fund',
+        salary: 'Teacher & Staff Salary',
+        rent_utility: 'Rent & Utilities',
+        food_boarding: 'Food & Boarding',
+        books_print: 'Printing & Stationery',
+        maintenance: 'Maintenance & Repairs',
+        other_expense: 'Other Expense',
+      },
+    },
+    settings: {
+      title: 'Madrasah Profile',
+      subtitle: 'Displayed on headers and printed receipts',
+      madrasahNameBn: 'Madrasah Name (Bengali)',
+      madrasahNameAr: 'Madrasah Name (Arabic)',
+      madrasahNameEn: 'Madrasah Name (English)',
+      addressBn: 'Address (Bengali)',
+      addressAr: 'Address (Arabic)',
+      addressEn: 'Address (English)',
+      phone: 'Contact Phone',
+      principal: 'Principal / Muhtamim',
+      established: 'Established Year',
+      defaultFee: 'Default Monthly Fee (৳)',
+      savedMsg: 'Madrasah profile updated.',
+      backupTitle: 'Backup & Restore',
+      backupSubtitle: 'Export all Madrasah records as a JSON file to your phone and restore it anytime.',
+      exportBackup: 'Export Backup (JSON)',
+      importBackup: 'Import Backup',
+      exportSuccess: 'Backup JSON file downloaded successfully.',
+      importSuccess: 'All Madrasah data restored successfully!',
+      importError: 'Invalid backup file. Please select a JSON file exported from this app.',
+      restoreConfirmTitle: 'Confirm Backup Restore',
+      restoreConfirmBody: 'All current data will be replaced by the records in this file. Continue?',
+      restoreConfirmBtn: 'Yes, Restore Data',
+      backupDateLabel: 'Backup Date',
+      backupSummaryStudents: 'Students',
+      backupSummaryStaff: 'Staff',
+      backupSummaryReceipts: 'Receipts',
+      backupSummaryExams: 'Exams',
+      backupSummaryAccounts: 'Accounts',
+      backupSummaryNotices: 'Notices',
+    },
+    staff: {
+      title: 'Teachers & Staff',
+      subtitle: 'Registration, attendance, salary log & leave balance',
+      tabDirectory: 'Directory & Leave',
+      tabAttendance: 'Attendance',
+      tabSalary: 'Salary Log',
+      addNew: '+ Register Staff',
+      editTitle: 'Edit Staff Details',
+      name: 'Full Name',
+      designation: 'Designation',
+      designationPlaceholder: 'e.g., Senior Teacher (Nurani)',
+      phone: 'Phone Number',
+      monthlySalary: 'Monthly Salary (৳)',
+      joiningDate: 'Joining Date',
+      leaveQuota: 'Annual Leave Quota',
+      annualLeaveUnit: 'days/yr',
+      usedLeave: 'Used',
+      remainingLeave: 'Left',
+      leaveBalanceTitle: 'Leave Balance',
+      callAction: 'Call',
+      paySalaryAction: 'Pay Salary',
+      emptyTitle: 'No teachers or staff registered',
+      emptyBody: 'Tap the button above to register a teacher or staff member.',
+      requiredError: 'Please fill name, designation, and phone number.',
+      deleteConfirm: 'Delete this staff member record?',
+      selectDate: 'Select Date',
+      markAllPresent: 'Mark All Present',
+      saveAttendance: 'Save Attendance',
+      attendanceSaved: 'Staff attendance saved successfully!',
+      present: 'Present',
+      absent: 'Absent',
+      leave: 'Leave',
+      rateLabel: 'Attendance Rate',
+      salaryMonthLabel: 'Salary Month',
+      totalPayroll: 'Total Payroll',
+      salaryPaidTotal: 'Paid',
+      salaryDueTotal: 'Remaining',
+      selectStaff: 'Select Teacher / Staff',
+      selectStaffPlaceholder: '— Choose member —',
+      amountLabel: 'Salary Amount (৳)',
+      methodLabel: 'Payment Method',
+      noteLabel: 'Note (Optional)',
+      notePlaceholder: 'e.g., Bonus or advance adjustment',
+      recordSalary: 'Record Salary Payment',
+      salarySaved: 'Salary payment recorded successfully!',
+      salaryError: 'Select a staff member and enter a valid amount.',
+      alreadyPaidHint: 'Salary for this month is already recorded.',
+      salaryHistoryTitle: 'Salary Payment History',
+      noSalaryHistory: 'No salary payments recorded for this month.',
+      deleteSalaryConfirm: 'Delete this salary payment entry?',
+      paidStatus: 'Paid',
+      dueStatus: 'Due',
+      daysUnit: 'days',
+      joinedLabel: 'Joined',
+      totalStaff: 'Total Staff',
+    },
+    reports: {
+      title: 'Reports & Print',
+      subtitle: 'Crisp A4 print-ready reports & PDF export',
+      printBtn: 'Print / Save PDF (A4)',
+      tabStudents: 'Student List',
+      tabFees: 'Fees & Due',
+      tabAttendance: 'Attendance',
+      tabExams: 'Exam Results',
+      filterClass: 'Filter by Class',
+      filterMonth: 'Select Month',
+      selectExam: 'Select Exam',
+      reportDate: 'Print Date',
+      serialNo: 'SL',
+      admissionNo: 'Adm. No',
+      rollNo: 'Roll',
+      studentName: 'Student Name',
+      classLabel: 'Class',
+      guardianName: 'Guardian',
+      phone: 'Phone',
+      monthlyFee: 'Monthly Fee',
+      paidAmount: 'Paid',
+      dueAmount: 'Due',
+      status: 'Status',
+      method: 'Method',
+      paidStatus: 'Paid',
+      dueStatus: 'Due',
+      partialStatus: 'Partial',
+      presentDays: 'Present',
+      absentDays: 'Absent',
+      leaveDays: 'Leave',
+      totalMarkedDays: 'Days',
+      attendancePct: 'Rate (%)',
+      recordedDaysLabel: 'Recorded Days',
+      avgAttendanceLabel: 'Avg Attendance',
+      totalStudentsLabel: 'Total Students',
+      totalExpectedFee: 'Expected Fees',
+      totalCollectedLabel: 'Collected',
+      totalDueLabel: 'Total Due',
+      collectionRateLabel: 'Collection Rate',
+      totalPresentCount: 'Total Present',
+      totalAbsentCount: 'Total Absent',
+      totalLeaveCount: 'Total Leave',
+      studentListTitle: 'Student List Report',
+      feeReportTitle: 'Monthly Fee Collection & Due Report',
+      attendanceReportTitle: 'Monthly Attendance Summary Report',
+      examResultTitle: 'Exam Result & Tabulation Sheet',
+      noStudentsFound: 'No students found for the selected class.',
+      noAttendanceData: 'No attendance records found for this month.',
+      noExamsFound: 'No exams created yet',
+      noExamsBody: 'Create an exam in the "Exams & Results" module first.',
+      totalRowLabel: 'Total',
+      totalMarksCol: 'Total',
+      percentCol: 'Percent',
+      gpaCol: 'GPA',
+      gradeCol: 'Grade',
+      meritCol: 'Merit',
+      resultCol: 'Result',
+      passedLabel: 'Passed',
+      failedLabel: 'Failed',
+      pendingLabel: 'Pending',
+      openMarksheet: 'Marksheet',
+      openMarksheetHint: 'Tap "Marksheet" on any row to preview and print the individual A4 marksheet.',
+      accountantSign: 'Accountant / Treasurer Signature',
+      principalSign: 'Principal / Muhtamim Signature',
+      establishedLabel: 'Est.',
+      phoneLabel: 'Phone',
+      footerNote: 'Official report generated from Madrasah Management System',
+      examExamineesLabel: 'Students',
+      examGradedLabel: 'Graded',
+      examPassRateLabel: 'Pass Rate',
+      examTopGpaLabel: 'Top GPA',
+      printA4Note: 'Formatted for A4 Portrait Print',
+    },
+    auth: {
+      selectRoleLabel: 'Select Role',
+      roleAdmin: 'Muhtamim / Admin',
+      roleAccountant: 'Accountant',
+      roleTeacher: 'Teacher',
+      roleAdminDesc: 'Full access to all modules & settings',
+      roleAccountantDesc: 'Fees & Accounts only',
+      roleTeacherDesc: 'Attendance & Marks entry only',
+      loginHintCredentials: 'Username & PIN',
+      lockApp: 'Lock App',
+      lockAppDesc: 'Return to the sign-in screen to secure data',
+      changePinTitle: 'Change Password / PIN',
+      changePinSubtitle: 'Update login credentials for Admin, Accountant, or Teacher',
+      targetRoleLabel: 'Select Role Account',
+      usernameLabel: 'Username',
+      currentPinLabel: 'Current Admin Password / PIN',
+      newPinLabel: 'New Password / PIN',
+      confirmPinLabel: 'Confirm New Password / PIN',
+      savePinBtn: 'Save Password / PIN',
+      pinSavedMsg: 'Password / PIN updated successfully!',
+      pinMismatchError: 'New password and confirmation do not match.',
+      pinLengthError: 'Password / PIN must be at least 4 characters or digits.',
+      pinWrongCurrentError: 'Current password / PIN is incorrect.',
+      pinPlaceholder: 'Minimum 4 characters or digits',
+      adminOwnPinHint: 'Enter current Admin PIN to update Admin login.',
+      resetStaffPinHint: 'Admin can reset Accountant or Teacher PIN directly.',
+      restrictedTeacherNotice: 'Teacher mode — access restricted to Attendance & Marks entry.',
+      marksEntryLabel: 'Marks & Results',
+    },
+    printPreview: {
+      modalTitle: 'Print / PDF Preview',
+      openNewTabBtn: 'Open in New Tab & Print',
+      downloadPdfBtn: 'Download PDF',
+      generatingPdf: 'Generating PDF...',
+      standalonePrintBtn: 'Print / Save as PDF',
+      openedNewTabMsg: 'Opened in a new tab. If blocked by the preview, use the button to open directly.',
+      openLinkFallback: 'Open Directly',
+      pdfDownloadedMsg: 'PDF downloaded successfully.',
+      htmlFallbackMsg: 'Downloaded a clean printable HTML file as fallback. Open it to Print or Save as PDF.',
+      exportErrorMsg: 'Could not export right now. Please try Open in New Tab & Print.',
+    },
+    sync: {
+      onlineSynced: 'Online & Synced',
+      syncing: 'Syncing...',
+      offline: 'Offline Mode',
+      cardTitle: 'Cloud Sync (Firebase Firestore)',
+      cardSubtitle: 'Records load instantly from local cache and sync automatically with Firestore whenever online.',
+      syncNowBtn: 'Sync Now',
+      syncingBtn: 'Syncing...',
+      lastSyncedLabel: 'Last synced',
+      neverSynced: 'Not synced yet',
+      projectLabel: 'Firebase Project',
+      offlineCacheReady: 'Offline persistence active — works even without internet.',
+      offlineQueueHint: 'Changes saved offline will auto-upload once back online.',
+      permissionErrorHint: 'Firestore permission denied. Please paste the provided Security Rules in Firebase Console.',
+      syncSuccessMsg: 'Synced successfully with Firebase Firestore.',
+      seededSuccessMsg: 'Initial data uploaded and synced to Firestore.',
+      syncOfflineMsg: 'Currently offline. Try again once internet returns.',
+      pendingChangesLabel: 'Uploading pending offline changes...',
+      mergedSuccessMsg: 'Local and cloud records merged and synced to Firestore.',
+      pushAllBtn: 'Upload All Local Data',
+      pushingAllBtn: 'Uploading...',
+      pushAllSuccessMsg: 'Uploaded to Firestore successfully:',
+      pushAllPartialMsg: 'Partial upload — succeeded / failed:',
+      syncedStudentsLabel: 'Synced students (Local / Cloud)',
+    },
+  },
+};

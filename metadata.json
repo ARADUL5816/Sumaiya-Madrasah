@@ -1,0 +1,6 @@
+{
+  "name": "হযরত সুমাইয়া (রা.) নূরানী মাদরাসা",
+  "description": "Mobile-first Madrasah Management System (PWA) for Hazrat Sumaiya (RA) Nurani Madrasah — students, daily attendance, fees, printable receipts, and notices in Bengali, Arabic (RTL), and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,11 @@
+{
+  "appId": "com.sumaiyamadrasah.app",
+  "appName": "হযরত সুমাইয়া (রা.) নূরানী মাদরাসা",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

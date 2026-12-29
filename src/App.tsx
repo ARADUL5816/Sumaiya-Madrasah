@@ -1,0 +1,1177 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect, useState } from 'react';
+import { Home, CalendarCheck, Receipt, LayoutGrid, Wallet, FileSpreadsheet } from 'lucide-react';
+import type {
+  AccountEntry,
+  AttendanceMap,
+  AttendanceStatus,
+  AuthSession,
+  ClassId,
+  Exam,
+  ExamMarksMap,
+  FeePayment,
+  Language,
+  MadrasahProfile,
+  MenuView,
+  Notice,
+  RoleCredentialsMap,
+  SalaryPayment,
+  StaffAttendanceMap,
+  StaffMember,
+  Student,
+  TabId,
+  UserRole,
+} from './types';
+import { TRANSLATIONS } from './i18n';
+import {
+  loadAccounts,
+  loadAttendance,
+  loadCredentials,
+  loadExamMarks,
+  loadExams,
+  loadLanguage,
+  loadNotices,
+  loadPayments,
+  loadProfile,
+  loadSalaryPayments,
+  loadSession,
+  loadStaff,
+  loadStaffAttendance,
+  loadStudents,
+  resetAllDemoData,
+  saveAccounts,
+  saveAttendance,
+  saveCredentials,
+  saveExamMarks,
+  saveExams,
+  saveLanguage,
+  saveNotices,
+  savePayments,
+  saveProfile,
+  saveSalaryPayments,
+  saveSession,
+  saveStaff,
+  saveStaffAttendance,
+  saveStudents,
+  applyBackupData,
+  clearAllDeletedIds,
+  loadAllLocalData,
+  recordDeletedId,
+  type MadrasahBackupData,
+} from './utils/storage';
+import {
+  COLLECTIONS,
+  cloudDeleteAccountEntry,
+  cloudDeleteExam,
+  cloudDeleteNotice,
+  cloudDeletePayment,
+  cloudDeleteSalaryPayment,
+  cloudDeleteStaffMember,
+  cloudDeleteStudent,
+  cloudReplaceAllData,
+  cloudSaveAccountEntry,
+  cloudSaveDayAttendance,
+  cloudSaveExam,
+  cloudSaveExamMarks,
+  cloudSaveNotice,
+  cloudSavePayment,
+  cloudSaveProfile,
+  cloudSaveSalaryPayment,
+  cloudSaveStaffDayAttendance,
+  cloudSaveStaffMember,
+  cloudSaveStudent,
+  loadLastSyncedAt,
+  pushAllLocalToCloud,
+  subscribeToCloudData,
+  syncFromCloud,
+  type SyncErrorKind,
+  type SyncState,
+  type UpsertBatchSummary,
+} from './utils/cloudSync';
+import { LoginView } from './components/LoginView';
+import { MadrasahHeaderBanner } from './components/MadrasahHeaderBanner';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanner';
+import { SyncStatusBadge } from './components/SyncStatusBadge';
+import { HomeView } from './components/HomeView';
+import { StudentsView } from './components/StudentsView';
+import { AttendanceView } from './components/AttendanceView';
+import { FeesView } from './components/FeesView';
+import { NoticesView } from './components/NoticesView';
+import { SettingsView } from './components/SettingsView';
+import { MenuRootView } from './components/MenuView';
+import { ExamsView } from './components/ExamsView';
+import { AccountsView } from './components/AccountsView';
+import { StaffView } from './components/StaffView';
+import { ReportsView } from './components/ReportsView';
+
+export default function App() {
+  const [lang, setLang] = useState<Language>(() => loadLanguage());
+  const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [credentials, setCredentials] = useState<RoleCredentialsMap>(() => loadCredentials());
+  const [students, setStudents] = useState<Student[]>(() => loadStudents());
+  const [attendance, setAttendance] = useState<AttendanceMap>(() => loadAttendance());
+  const [payments, setPayments] = useState<FeePayment[]>(() => loadPayments());
+  const [notices, setNotices] = useState<Notice[]>(() => loadNotices());
+  const [profile, setProfile] = useState<MadrasahProfile>(() => loadProfile());
+  const [exams, setExams] = useState<Exam[]>(() => loadExams());
+  const [examMarks, setExamMarks] = useState<ExamMarksMap>(() => loadExamMarks());
+  const [accounts, setAccounts] = useState<AccountEntry[]>(() => loadAccounts());
+  const [staff, setStaff] = useState<StaffMember[]>(() => loadStaff());
+  const [staffAttendance, setStaffAttendance] = useState<StaffAttendanceMap>(() => loadStaffAttendance());
+  const [salaryPayments, setSalaryPayments] = useState<SalaryPayment[]>(() => loadSalaryPayments());
+
+  // Hybrid Firestore Sync state
+  const [syncState, setSyncState] = useState<SyncState>(() =>
+    navigator.onLine ? 'syncing' : 'offline',
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => loadLastSyncedAt());
+  const [hasPendingWrites, setHasPendingWrites] = useState(false);
+  const [syncErrorKind, setSyncErrorKind] = useState<SyncErrorKind>(null);
+  const [syncedStudentsCount, setSyncedStudentsCount] = useState<number | null>(null);
+  const liveUnsubRef = React.useRef<(() => void) | null>(null);
+  const latestBackupRef = React.useRef<MadrasahBackupData>({
+    students,
+    attendance,
+    payments,
+    notices,
+    profile,
+    exams,
+    examMarks,
+    accounts,
+    staff,
+    staffAttendance,
+    salaryPayments,
+  });
+
+  useEffect(() => {
+    latestBackupRef.current = {
+      students,
+      attendance,
+      payments,
+      notices,
+      profile,
+      exams,
+      examMarks,
+      accounts,
+      staff,
+      staffAttendance,
+      salaryPayments,
+    };
+  }, [
+    students,
+    attendance,
+    payments,
+    notices,
+    profile,
+    exams,
+    examMarks,
+    accounts,
+    staff,
+    staffAttendance,
+    salaryPayments,
+  ]);
+
+  const getLandingTabForRole = (role: UserRole): TabId => {
+    if (role === 'accountant') return 'fees';
+    if (role === 'teacher') return 'attendance';
+    return 'home';
+  };
+
+  // Navigation state
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const existing = loadSession();
+    return existing ? getLandingTabForRole(existing.role) : 'home';
+  });
+  const [menuView, setMenuView] = useState<MenuView>('root');
+  const [studentsOpenAdd, setStudentsOpenAdd] = useState(false);
+  const [studentsClassFilter, setStudentsClassFilter] = useState<ClassId | 'all'>('all');
+  const [feesInitialSubTab, setFeesInitialSubTab] = useState<'collect' | 'due' | 'receipts'>('collect');
+  const [preselectedStudentId, setPreselectedStudentId] = useState<string | null>(null);
+
+  const t = TRANSLATIONS[lang];
+
+  // Sync HTML lang & RTL direction immediately on language change
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appName;
+    saveLanguage(lang);
+  }, [lang, t.appName]);
+
+  const handleCloudError = React.useCallback((kind: SyncErrorKind) => {
+    setSyncErrorKind(kind);
+    if (kind === 'permission') {
+      setSyncState('error');
+    } else if (!navigator.onLine || kind === 'offline') {
+      setSyncState('offline');
+    } else {
+      setSyncState('error');
+    }
+  }, []);
+
+  const handleCloudSuccess = React.useCallback(() => {
+    setSyncErrorKind(null);
+    setLastSyncedAt(loadLastSyncedAt());
+    if (navigator.onLine) {
+      setSyncState('synced');
+    }
+  }, []);
+
+  const cloudWriteCallbacks = React.useMemo(
+    () => ({ onError: handleCloudError, onSuccess: handleCloudSuccess }),
+    [handleCloudError, handleCloudSuccess],
+  );
+
+  const markWriteStarted = React.useCallback(() => {
+    setSyncState(navigator.onLine ? 'syncing' : 'offline');
+  }, []);
+
+  const createDocId = (prefix: string) =>
+    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const attachLiveListeners = React.useCallback(() => {
+    if (liveUnsubRef.current) return;
+    liveUnsubRef.current = subscribeToCloudData({
+      onStudents: (items) => {
+        setStudents(items);
+        saveStudents(items);
+        setSyncedStudentsCount(items.length);
+        console.info(`[Firestore Sync] Live students snapshot: ${items.length}`, items.map((s) => s.id));
+      },
+      onAttendance: (map) => {
+        setAttendance(map);
+        saveAttendance(map);
+      },
+      onPayments: (items) => {
+        setPayments(items);
+        savePayments(items);
+      },
+      onExams: (items) => {
+        setExams(items);
+        saveExams(items);
+      },
+      onExamMarks: (map) => {
+        setExamMarks(map);
+        saveExamMarks(map);
+      },
+      onStaff: (items) => {
+        setStaff(items);
+        saveStaff(items);
+      },
+      onStaffAttendance: (map) => {
+        setStaffAttendance(map);
+        saveStaffAttendance(map);
+      },
+      onSalaryPayments: (items) => {
+        setSalaryPayments(items);
+        saveSalaryPayments(items);
+      },
+      onAccounts: (items) => {
+        setAccounts(items);
+        saveAccounts(items);
+      },
+      onNotices: (items) => {
+        setNotices(items);
+        saveNotices(items);
+      },
+      onProfile: (nextProfile) => {
+        setProfile(nextProfile);
+        saveProfile(nextProfile);
+      },
+      onMetaChange: ({ hasPendingWrites: pending, fromCache }) => {
+        setHasPendingWrites(pending);
+        if (!navigator.onLine) {
+          setSyncState('offline');
+        } else if (pending) {
+          setSyncState('syncing');
+        } else if (!fromCache) {
+          setSyncState('synced');
+          setSyncErrorKind(null);
+          setLastSyncedAt(loadLastSyncedAt());
+        }
+      },
+      onError: handleCloudError,
+    });
+  }, [handleCloudError]);
+
+  const applyCloudSnapshot = React.useCallback((data: MadrasahBackupData) => {
+    applyBackupData(data);
+    setStudents(data.students);
+    setAttendance(data.attendance);
+    setPayments(data.payments);
+    setNotices(data.notices);
+    setProfile(data.profile);
+    setExams(data.exams);
+    setExamMarks(data.examMarks);
+    setAccounts(data.accounts);
+    setStaff(data.staff);
+    setStaffAttendance(data.staffAttendance);
+    setSalaryPayments(data.salaryPayments);
+  }, []);
+
+  const runCloudSync = React.useCallback(async (): Promise<'pulled' | 'seeded' | 'merged' | 'offline'> => {
+    if (!navigator.onLine) {
+      setSyncState('offline');
+      setSyncErrorKind('offline');
+      return 'offline';
+    }
+    setSyncState('syncing');
+    setSyncErrorKind(null);
+    const localSnapshot = loadAllLocalData();
+    const result = await syncFromCloud(localSnapshot);
+    if ((result.mode === 'merged' || result.mode === 'pulled') && result.data) {
+      applyCloudSnapshot(result.data);
+      setLastSyncedAt(loadLastSyncedAt());
+      if (typeof result.studentsCloudCount === 'number') {
+        setSyncedStudentsCount(result.studentsCloudCount);
+      }
+      if (result.errorKind === 'permission') {
+        setSyncState('error');
+        setSyncErrorKind('permission');
+      } else {
+        setSyncState(result.fromCache ? 'offline' : 'synced');
+        setSyncErrorKind(result.errorKind ?? null);
+      }
+      attachLiveListeners();
+      return result.mode;
+    }
+    if (result.mode === 'seeded') {
+      setLastSyncedAt(loadLastSyncedAt());
+      if (typeof result.studentsCloudCount === 'number') {
+        setSyncedStudentsCount(result.studentsCloudCount);
+      }
+      setSyncState(result.errorKind === 'permission' ? 'error' : 'synced');
+      setSyncErrorKind(result.errorKind ?? null);
+      attachLiveListeners();
+      return 'seeded';
+    }
+    if (result.errorKind === 'permission') {
+      setSyncState('error');
+      setSyncErrorKind('permission');
+    } else {
+      setSyncState('offline');
+      setSyncErrorKind(result.errorKind ?? 'offline');
+    }
+    return 'offline';
+  }, [applyCloudSnapshot, attachLiveListeners]);
+
+  const handlePushAllLocalToCloud = React.useCallback(async (): Promise<UpsertBatchSummary> => {
+    if (!navigator.onLine) {
+      setSyncState('offline');
+      setSyncErrorKind('offline');
+      return {
+        upserted: 0,
+        failed: 0,
+        failedPaths: [],
+        errorKind: 'offline',
+        studentsAttempted: 0,
+        studentsUpserted: 0,
+        studentsFailed: 0,
+      };
+    }
+    setSyncState('syncing');
+    setSyncErrorKind(null);
+    const localSnapshot = loadAllLocalData();
+    const summary = await pushAllLocalToCloud(localSnapshot, handleCloudError);
+    if (summary.errorKind === 'permission' && summary.upserted === 0) {
+      setSyncState('error');
+      setSyncErrorKind('permission');
+    } else if (summary.errorKind === 'offline') {
+      setSyncState('offline');
+      setSyncErrorKind('offline');
+    } else {
+      setLastSyncedAt(loadLastSyncedAt());
+      setSyncedStudentsCount(summary.studentsUpserted);
+      setSyncState(summary.failed > 0 ? 'error' : 'synced');
+      setSyncErrorKind(summary.errorKind);
+    }
+    attachLiveListeners();
+    return summary;
+  }, [attachLiveListeners, handleCloudError]);
+
+  // Initial background sync from Firestore (after instant LocalStorage boot) + online/offline monitoring
+  useEffect(() => {
+    void runCloudSync();
+
+    const handleOnline = () => {
+      void runCloudSync();
+    };
+    const handleOffline = () => {
+      setSyncState('offline');
+      setSyncErrorKind('offline');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      if (liveUnsubRef.current) {
+        liveUnsubRef.current();
+        liveUnsubRef.current = null;
+      }
+    };
+  }, [runCloudSync]);
+
+  // Enforce strict role-based navigation guard
+  useEffect(() => {
+    if (!session) return;
+    if (session.role === 'accountant') {
+      const allowed =
+        activeTab === 'fees' ||
+        (activeTab === 'menu' && (menuView === 'root' || menuView === 'accounts'));
+      if (!allowed) {
+        setActiveTab('fees');
+        setMenuView('root');
+      }
+    } else if (session.role === 'teacher') {
+      const allowed =
+        activeTab === 'attendance' ||
+        (activeTab === 'menu' && (menuView === 'root' || menuView === 'exams'));
+      if (!allowed) {
+        setActiveTab('attendance');
+        setMenuView('root');
+      }
+    }
+  }, [session, activeTab, menuView]);
+
+  const handleLogin = (username: string, role: UserRole) => {
+    const next: AuthSession = {
+      username,
+      role,
+      loggedInAt: new Date().toISOString(),
+    };
+    setSession(next);
+    saveSession(next);
+    setActiveTab(getLandingTabForRole(role));
+    setMenuView('root');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleSaveCredentials = (next: RoleCredentialsMap) => {
+    setCredentials(next);
+    saveCredentials(next);
+  };
+
+  const handleLogout = () => {
+    setSession(null);
+    saveSession(null);
+    setMenuView('root');
+  };
+
+  const handleLockApp = () => {
+    handleLogout();
+  };
+
+  const handleAddStudent = (data: Omit<Student, 'id'>) => {
+    const newStudent: Student = {
+      ...data,
+      id: createDocId('st'),
+    };
+    const next = [...students, newStudent];
+    setStudents(next);
+    saveStudents(next);
+    setStudentsOpenAdd(false);
+    markWriteStarted();
+    void cloudSaveStudent(newStudent, cloudWriteCallbacks);
+  };
+
+  const handleUpdateStudent = (updated: Student) => {
+    const next = students.map((s) => (s.id === updated.id ? updated : s));
+    setStudents(next);
+    saveStudents(next);
+    markWriteStarted();
+    void cloudSaveStudent(updated, cloudWriteCallbacks);
+  };
+
+  const handleDeleteStudent = (id: string) => {
+    const next = students.filter((s) => s.id !== id);
+    recordDeletedId(COLLECTIONS.students, id);
+    setStudents(next);
+    saveStudents(next);
+    markWriteStarted();
+    void cloudDeleteStudent(id, cloudWriteCallbacks);
+  };
+
+  const handleSaveDayAttendance = (date: string, records: Record<string, AttendanceStatus>) => {
+    const mergedDay = {
+      ...(attendance[date] ?? {}),
+      ...records,
+    };
+    const next: AttendanceMap = {
+      ...attendance,
+      [date]: mergedDay,
+    };
+    setAttendance(next);
+    saveAttendance(next);
+    markWriteStarted();
+    // Send only the edited records map so concurrent offline devices merge cleanly per studentId
+    void cloudSaveDayAttendance(date, records, cloudWriteCallbacks);
+  };
+
+  const handleAddPayment = (data: Omit<FeePayment, 'id' | 'receiptNo'>): FeePayment => {
+    const year = data.month.slice(0, 4) || String(new Date().getFullYear());
+    const nextSeq = 1001 + payments.length;
+    const created: FeePayment = {
+      ...data,
+      id: createDocId('pay'),
+      receiptNo: `RCP-${year}-${nextSeq}`,
+    };
+    const next = [created, ...payments];
+    setPayments(next);
+    savePayments(next);
+    markWriteStarted();
+    void cloudSavePayment(created, cloudWriteCallbacks);
+    return created;
+  };
+
+  const handleDeletePayment = (id: string) => {
+    const next = payments.filter((p) => p.id !== id);
+    recordDeletedId(COLLECTIONS.payments, id);
+    setPayments(next);
+    savePayments(next);
+    markWriteStarted();
+    void cloudDeletePayment(id, cloudWriteCallbacks);
+  };
+
+  const handleAddNotice = (data: Omit<Notice, 'id'>) => {
+    const created: Notice = {
+      ...data,
+      id: createDocId('nt'),
+    };
+    const next = [created, ...notices];
+    setNotices(next);
+    saveNotices(next);
+    markWriteStarted();
+    void cloudSaveNotice(created, cloudWriteCallbacks);
+  };
+
+  const handleUpdateNotice = (updated: Notice) => {
+    const next = notices.map((n) => (n.id === updated.id ? updated : n));
+    setNotices(next);
+    saveNotices(next);
+    markWriteStarted();
+    void cloudSaveNotice(updated, cloudWriteCallbacks);
+  };
+
+  const handleDeleteNotice = (id: string) => {
+    const next = notices.filter((n) => n.id !== id);
+    recordDeletedId(COLLECTIONS.notices, id);
+    setNotices(next);
+    saveNotices(next);
+    markWriteStarted();
+    void cloudDeleteNotice(id, cloudWriteCallbacks);
+  };
+
+  const handleSaveProfile = (nextProfile: MadrasahProfile) => {
+    setProfile(nextProfile);
+    saveProfile(nextProfile);
+    markWriteStarted();
+    void cloudSaveProfile(nextProfile, cloudWriteCallbacks);
+  };
+
+  const handleAddExam = (data: Omit<Exam, 'id'>): Exam => {
+    const created: Exam = {
+      ...data,
+      id: createDocId('ex'),
+    };
+    const next = [created, ...exams];
+    setExams(next);
+    saveExams(next);
+    markWriteStarted();
+    void cloudSaveExam(created, cloudWriteCallbacks);
+    return created;
+  };
+
+  const handleDeleteExam = (id: string) => {
+    const nextExams = exams.filter((e) => e.id !== id);
+    const nextMarks = { ...examMarks };
+    delete nextMarks[id];
+    recordDeletedId(COLLECTIONS.exams, id);
+    recordDeletedId(COLLECTIONS.examMarks, id);
+    setExams(nextExams);
+    setExamMarks(nextMarks);
+    saveExams(nextExams);
+    saveExamMarks(nextMarks);
+    markWriteStarted();
+    void cloudDeleteExam(id, cloudWriteCallbacks);
+  };
+
+  const handleSaveStudentMarks = (
+    examId: string,
+    studentId: string,
+    marks: Record<string, number>,
+  ) => {
+    const updatedExamMarks = {
+      ...(examMarks[examId] ?? {}),
+      [studentId]: marks,
+    };
+    const next: ExamMarksMap = {
+      ...examMarks,
+      [examId]: updatedExamMarks,
+    };
+    setExamMarks(next);
+    saveExamMarks(next);
+    markWriteStarted();
+    // Send only this student's marks map so concurrent teachers merge cleanly in Firestore
+    void cloudSaveExamMarks(examId, { [studentId]: marks }, cloudWriteCallbacks);
+  };
+
+  const handleAddAccountEntry = (data: Omit<AccountEntry, 'id'>) => {
+    const created: AccountEntry = {
+      ...data,
+      id: createDocId('acc'),
+    };
+    const next = [created, ...accounts];
+    setAccounts(next);
+    saveAccounts(next);
+    markWriteStarted();
+    void cloudSaveAccountEntry(created, cloudWriteCallbacks);
+  };
+
+  const handleDeleteAccountEntry = (id: string) => {
+    const next = accounts.filter((e) => e.id !== id);
+    recordDeletedId(COLLECTIONS.accounts, id);
+    setAccounts(next);
+    saveAccounts(next);
+    markWriteStarted();
+    void cloudDeleteAccountEntry(id, cloudWriteCallbacks);
+  };
+
+  const handleAddStaff = (data: Omit<StaffMember, 'id'>) => {
+    const created: StaffMember = { ...data, id: createDocId('stf') };
+    const next = [...staff, created];
+    setStaff(next);
+    saveStaff(next);
+    markWriteStarted();
+    void cloudSaveStaffMember(created, cloudWriteCallbacks);
+  };
+
+  const handleUpdateStaff = (updated: StaffMember) => {
+    const next = staff.map((m) => (m.id === updated.id ? updated : m));
+    setStaff(next);
+    saveStaff(next);
+    markWriteStarted();
+    void cloudSaveStaffMember(updated, cloudWriteCallbacks);
+  };
+
+  const handleDeleteStaff = (id: string) => {
+    const next = staff.filter((m) => m.id !== id);
+    recordDeletedId(COLLECTIONS.staff, id);
+    setStaff(next);
+    saveStaff(next);
+    markWriteStarted();
+    void cloudDeleteStaffMember(id, cloudWriteCallbacks);
+  };
+
+  const handleSaveStaffAttendance = (date: string, records: Record<string, AttendanceStatus>) => {
+    const mergedDay = {
+      ...(staffAttendance[date] ?? {}),
+      ...records,
+    };
+    const next: StaffAttendanceMap = {
+      ...staffAttendance,
+      [date]: mergedDay,
+    };
+    setStaffAttendance(next);
+    saveStaffAttendance(next);
+    markWriteStarted();
+    void cloudSaveStaffDayAttendance(date, records, cloudWriteCallbacks);
+  };
+
+  const handleAddSalaryPayment = (data: Omit<SalaryPayment, 'id'>) => {
+    const created: SalaryPayment = { ...data, id: createDocId('sal') };
+    const next = [created, ...salaryPayments];
+    setSalaryPayments(next);
+    saveSalaryPayments(next);
+    markWriteStarted();
+    void cloudSaveSalaryPayment(created, cloudWriteCallbacks);
+  };
+
+  const handleDeleteSalaryPayment = (id: string) => {
+    const next = salaryPayments.filter((p) => p.id !== id);
+    recordDeletedId(COLLECTIONS.salaryPayments, id);
+    setSalaryPayments(next);
+    saveSalaryPayments(next);
+    markWriteStarted();
+    void cloudDeleteSalaryPayment(id, cloudWriteCallbacks);
+  };
+
+  const handleRestoreBackup = (data: MadrasahBackupData) => {
+    clearAllDeletedIds();
+    applyCloudSnapshot(data);
+    setSyncState(navigator.onLine ? 'syncing' : 'offline');
+    void cloudReplaceAllData(data, handleCloudError).then((ok) => {
+      if (ok) {
+        setLastSyncedAt(loadLastSyncedAt());
+        setSyncState('synced');
+      }
+    });
+  };
+
+  const handleResetDemo = () => {
+    clearAllDeletedIds();
+    const restored = resetAllDemoData();
+    setStudents(restored.students);
+    setAttendance(restored.attendance);
+    setPayments(restored.payments);
+    setNotices(restored.notices);
+    setProfile(restored.profile);
+    setExams(restored.exams);
+    setExamMarks(restored.examMarks);
+    setAccounts(restored.accounts);
+    setStaff(restored.staff);
+    setStaffAttendance(restored.staffAttendance);
+    setSalaryPayments(restored.salaryPayments);
+    setSyncState(navigator.onLine ? 'syncing' : 'offline');
+    void cloudReplaceAllData(restored, handleCloudError).then((ok) => {
+      if (ok) {
+        setLastSyncedAt(loadLastSyncedAt());
+        setSyncState('synced');
+      }
+    });
+  };
+
+  const navigateTab = (tab: TabId) => {
+    setActiveTab(tab);
+    if (tab === 'menu') {
+      setMenuView('root');
+    }
+    setStudentsOpenAdd(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const openStudentsFromHome = (opts?: { openAdd?: boolean; classFilter?: ClassId | 'all' }) => {
+    setStudentsClassFilter(opts?.classFilter ?? 'all');
+    setStudentsOpenAdd(Boolean(opts?.openAdd));
+    setActiveTab('menu');
+    setMenuView('students');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const openFeesFromAnywhere = (tab: 'collect' | 'due' | 'receipts' = 'collect', studentId?: string) => {
+    setFeesInitialSubTab(tab);
+    if (studentId) {
+      setPreselectedStudentId(studentId);
+    }
+    setActiveTab('fees');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const openNoticesFromHome = () => {
+    setActiveTab('menu');
+    setMenuView('notices');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  if (!session) {
+    return (
+      <>
+        <LoginView
+          lang={lang}
+          onChangeLang={setLang}
+          t={t}
+          profile={profile}
+          credentials={credentials}
+          onLogin={handleLogin}
+        />
+        <OfflineIndicator t={t} />
+      </>
+    );
+  }
+
+  const userRole = session.role;
+  const isAdmin = userRole === 'admin';
+  const canAccessAttendance = isAdmin || userRole === 'teacher';
+  const canAccessFees = isAdmin || userRole === 'accountant';
+  const canAccessAccounts = isAdmin || userRole === 'accountant';
+  const canAccessExams = isAdmin || userRole === 'teacher';
+
+  const madrasahName =
+    lang === 'ar' ? profile.nameAr : lang === 'en' ? profile.nameEn : profile.nameBn;
+
+  type NavItem = {
+    key: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    active: boolean;
+    onClick: () => void;
+  };
+
+  const navItems: NavItem[] = isAdmin
+    ? [
+        {
+          key: 'home',
+          label: t.nav.home,
+          icon: Home,
+          active: activeTab === 'home',
+          onClick: () => navigateTab('home'),
+        },
+        {
+          key: 'attendance',
+          label: t.nav.attendance,
+          icon: CalendarCheck,
+          active: activeTab === 'attendance',
+          onClick: () => navigateTab('attendance'),
+        },
+        {
+          key: 'fees',
+          label: t.nav.fees,
+          icon: Receipt,
+          active: activeTab === 'fees',
+          onClick: () => navigateTab('fees'),
+        },
+        {
+          key: 'menu',
+          label: t.nav.menu,
+          icon: LayoutGrid,
+          active: activeTab === 'menu',
+          onClick: () => navigateTab('menu'),
+        },
+      ]
+    : userRole === 'accountant'
+      ? [
+          {
+            key: 'fees',
+            label: t.nav.fees,
+            icon: Receipt,
+            active: activeTab === 'fees',
+            onClick: () => navigateTab('fees'),
+          },
+          {
+            key: 'accounts',
+            label: t.nav.accounts,
+            icon: Wallet,
+            active: activeTab === 'menu' && menuView === 'accounts',
+            onClick: () => {
+              setActiveTab('menu');
+              setMenuView('accounts');
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            },
+          },
+          {
+            key: 'menu',
+            label: t.nav.menu,
+            icon: LayoutGrid,
+            active: activeTab === 'menu' && menuView === 'root',
+            onClick: () => navigateTab('menu'),
+          },
+        ]
+      : [
+          {
+            key: 'attendance',
+            label: t.nav.attendance,
+            icon: CalendarCheck,
+            active: activeTab === 'attendance',
+            onClick: () => navigateTab('attendance'),
+          },
+          {
+            key: 'marks',
+            label: t.nav.marks,
+            icon: FileSpreadsheet,
+            active: activeTab === 'menu' && menuView === 'exams',
+            onClick: () => {
+              setActiveTab('menu');
+              setMenuView('exams');
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            },
+          },
+          {
+            key: 'menu',
+            label: t.nav.menu,
+            icon: LayoutGrid,
+            active: activeTab === 'menu' && menuView === 'root',
+            onClick: () => navigateTab('menu'),
+          },
+        ];
+
+  return (
+    <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      lang={lang}
+      className="min-h-screen bg-[#F4F8F7] text-[#102A2A]"
+    >
+      {/* Solid Sticky Header with official Madrasah banner */}
+      <header className="no-print sticky top-0 z-30 border-b border-[#DCEAE7] bg-white pt-safe">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2.5 px-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => navigateTab(getLandingTabForRole(userRole))}
+            className="flex min-w-0 flex-1 items-center text-start"
+            aria-label={madrasahName}
+          >
+            <MadrasahHeaderBanner
+              variant="app"
+              alt={madrasahName}
+              className="max-h-[42px] sm:max-h-[55px]"
+            />
+          </button>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <SyncStatusBadge
+              state={syncState}
+              t={t}
+              variant="header"
+              onClick={
+                isAdmin
+                  ? () => {
+                      setActiveTab('menu');
+                      setMenuView('settings');
+                      window.scrollTo({ top: 0, behavior: 'instant' });
+                    }
+                  : undefined
+              }
+            />
+            <div className="hidden lg:flex">
+              <PWAInstallButton t={t} mode="inline" />
+            </div>
+            <LanguageSwitcher value={lang} onChange={setLang} variant="compact" />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Area (bottom padded for fixed tab bar) */}
+      <main className="mx-auto max-w-5xl px-3 pt-3 pb-20 sm:px-6 sm:pt-4 sm:pb-24">
+        {isAdmin && activeTab === 'home' && (
+          <HomeView
+            lang={lang}
+            t={t}
+            profile={profile}
+            students={students}
+            attendance={attendance}
+            payments={payments}
+            notices={notices}
+            onOpenStudents={openStudentsFromHome}
+            onOpenAttendance={() => navigateTab('attendance')}
+            onOpenFees={(tab) => openFeesFromAnywhere(tab ?? 'collect')}
+            onOpenNotices={openNoticesFromHome}
+          />
+        )}
+
+        {canAccessAttendance && activeTab === 'attendance' && (
+          <AttendanceView
+            lang={lang}
+            t={t}
+            students={students}
+            attendance={attendance}
+            onSaveDayClass={handleSaveDayAttendance}
+          />
+        )}
+
+        {canAccessFees && activeTab === 'fees' && (
+          <FeesView
+            lang={lang}
+            t={t}
+            profile={profile}
+            students={students}
+            payments={payments}
+            initialSubTab={feesInitialSubTab}
+            preselectedStudentId={preselectedStudentId}
+            onClearPreselected={() => setPreselectedStudentId(null)}
+            onAddPayment={handleAddPayment}
+            onDeletePayment={handleDeletePayment}
+          />
+        )}
+
+        {activeTab === 'menu' && menuView === 'root' && (
+          <MenuRootView
+            lang={lang}
+            onChangeLang={setLang}
+            t={t}
+            profile={profile}
+            userRole={userRole}
+            studentCount={students.length}
+            staffCount={staff.length}
+            examCount={exams.length}
+            accountsCount={accounts.length}
+            noticeCount={notices.length}
+            username={session.username}
+            onOpenSubView={(v) => {
+              setStudentsOpenAdd(false);
+              setMenuView(v);
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
+            onNavigateTab={navigateTab}
+            onResetDemoData={handleResetDemo}
+            onLockApp={handleLockApp}
+            onLogout={handleLogout}
+          />
+        )}
+
+        {isAdmin && activeTab === 'menu' && menuView === 'staff' && (
+          <StaffView
+            lang={lang}
+            t={t}
+            profile={profile}
+            staff={staff}
+            staffAttendance={staffAttendance}
+            salaryPayments={salaryPayments}
+            onAddStaff={handleAddStaff}
+            onUpdateStaff={handleUpdateStaff}
+            onDeleteStaff={handleDeleteStaff}
+            onSaveAttendance={handleSaveStaffAttendance}
+            onAddSalaryPayment={handleAddSalaryPayment}
+            onDeleteSalaryPayment={handleDeleteSalaryPayment}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+
+        {canAccessAccounts && activeTab === 'menu' && menuView === 'accounts' && (
+          <AccountsView
+            lang={lang}
+            t={t}
+            profile={profile}
+            entries={accounts}
+            payments={payments}
+            onAddEntry={handleAddAccountEntry}
+            onDeleteEntry={handleDeleteAccountEntry}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+
+        {isAdmin && activeTab === 'menu' && menuView === 'reports' && (
+          <ReportsView
+            lang={lang}
+            t={t}
+            profile={profile}
+            students={students}
+            attendance={attendance}
+            payments={payments}
+            exams={exams}
+            examMarks={examMarks}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+
+        {canAccessExams && activeTab === 'menu' && menuView === 'exams' && (
+          <ExamsView
+            lang={lang}
+            t={t}
+            profile={profile}
+            students={students}
+            exams={exams}
+            examMarks={examMarks}
+            onAddExam={handleAddExam}
+            onDeleteExam={handleDeleteExam}
+            onSaveStudentMarks={handleSaveStudentMarks}
+            onBack={() => setMenuView('root')}
+            readOnlyExams={userRole === 'teacher'}
+          />
+        )}
+
+        {isAdmin && activeTab === 'menu' && menuView === 'students' && (
+          <StudentsView
+            lang={lang}
+            t={t}
+            students={students}
+            payments={payments}
+            defaultMonthlyFee={profile.defaultMonthlyFee}
+            initialOpenAdd={studentsOpenAdd}
+            initialClassFilter={studentsClassFilter}
+            onAddStudent={handleAddStudent}
+            onUpdateStudent={handleUpdateStudent}
+            onDeleteStudent={handleDeleteStudent}
+            onCollectFeeForStudent={(studentId) => openFeesFromAnywhere('collect', studentId)}
+            onBack={() => {
+              setStudentsOpenAdd(false);
+              setMenuView('root');
+            }}
+          />
+        )}
+
+        {isAdmin && activeTab === 'menu' && menuView === 'notices' && (
+          <NoticesView
+            lang={lang}
+            t={t}
+            profile={profile}
+            students={students}
+            notices={notices}
+            onAddNotice={handleAddNotice}
+            onUpdateNotice={handleUpdateNotice}
+            onDeleteNotice={handleDeleteNotice}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+
+        {isAdmin && activeTab === 'menu' && menuView === 'settings' && (
+          <SettingsView
+            lang={lang}
+            t={t}
+            profile={profile}
+            credentials={credentials}
+            backupData={{
+              students,
+              attendance,
+              payments,
+              notices,
+              profile,
+              exams,
+              examMarks,
+              accounts,
+              staff,
+              staffAttendance,
+              salaryPayments,
+            }}
+            syncState={syncState}
+            lastSyncedAt={lastSyncedAt}
+            hasPendingWrites={hasPendingWrites}
+            syncErrorKind={syncErrorKind}
+            syncedStudentsCount={syncedStudentsCount}
+            onSyncNow={runCloudSync}
+            onPushAllLocal={handlePushAllLocalToCloud}
+            onSave={handleSaveProfile}
+            onSaveCredentials={handleSaveCredentials}
+            onRestoreBackup={handleRestoreBackup}
+            onLockApp={handleLockApp}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+      </main>
+
+      {/* Fixed Role-Aware Bottom Navigation Bar (64px height) */}
+      <nav
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[#DCEAE7] bg-white pb-safe"
+        aria-label={t.nav.primaryNavLabel}
+      >
+        <div
+          className={`mx-auto grid h-16 max-w-5xl items-center ${
+            navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-4'
+          }`}
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.onClick}
+                className={`flex h-full min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
+                  item.active ? 'text-[#0F5C5C]' : 'text-[#5C7A7A] hover:text-[#0F5C5C]'
+                }`}
+                aria-current={item.active ? 'page' : undefined}
+              >
+                <div
+                  className={`flex h-7 w-12 items-center justify-center rounded-xl transition-colors ${
+                    item.active ? 'bg-[#E6F4F1]' : ''
+                  }`}
+                >
+                  <Icon className="h-[20px] w-[20px]" />
+                </div>
+                <span className={`text-[11px] leading-none whitespace-nowrap ${item.active ? 'font-bold' : 'font-medium'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <OfflineIndicator t={t} />
+    </div>
+  );
+}
