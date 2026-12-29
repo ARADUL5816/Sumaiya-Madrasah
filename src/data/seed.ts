@@ -32,6 +32,7 @@ export const INITIAL_PROFILE: MadrasahProfile = {
   addressAr: 'بلوك-ب، شانتي باغ، دكا-١٢١٧',
   addressEn: 'Block-B, Shantibagh, Dhaka-1217',
   phone: '01712-458920',
+  email: 'hazratsumaiyarnuranimadrasha@gmail.com',
   established: '২০১৮',
   principalName: 'হাফেজ মাওলানা আব্দুল করিম',
   defaultMonthlyFee: 600,

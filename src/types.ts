@@ -63,6 +63,7 @@ export interface MadrasahProfile {
   addressAr: string;
   addressEn: string;
   phone: string;
+  email?: string;
   established: string;
   principalName: string;
   defaultMonthlyFee: number;

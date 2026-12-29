@@ -387,6 +387,7 @@ export interface TranslationDict {
     addressAr: string;
     addressEn: string;
     phone: string;
+    email: string;
     principal: string;
     established: string;
     defaultFee: string;
@@ -984,6 +985,7 @@ export const TRANSLATIONS: Record<Language, TranslationDict> = {
       addressAr: 'ঠিকানা (আরবি)',
       addressEn: 'ঠিকানা (ইংরেজি)',
       phone: 'যোগাযোগের নম্বর',
+      email: 'অফিসিয়াল ইমেইল / Gmail',
       principal: 'মুহতামিম / দায়িত্বপ্রাপ্ত',
       established: 'স্থাপিত সন',
       defaultFee: 'ডিফল্ট মাসিক বেতন (৳)',
@@ -1579,6 +1581,7 @@ export const TRANSLATIONS: Record<Language, TranslationDict> = {
       addressAr: 'العنوان (بالعربية)',
       addressEn: 'العنوان (بالإنجليزية)',
       phone: 'رقم التواصل',
+      email: 'البريد الإلكتروني الرسمي / Gmail',
       principal: 'المدير / المسؤول',
       established: 'سنة التأسيس',
       defaultFee: 'الرسوم الشهرية الافتراضية (৳)',
@@ -2174,6 +2177,7 @@ export const TRANSLATIONS: Record<Language, TranslationDict> = {
       addressAr: 'Address (Arabic)',
       addressEn: 'Address (English)',
       phone: 'Contact Phone',
+      email: 'Official Email / Gmail',
       principal: 'Principal / Muhtamim',
       established: 'Established Year',
       defaultFee: 'Default Monthly Fee (৳)',

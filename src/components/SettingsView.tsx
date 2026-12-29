@@ -120,6 +120,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     onSave({
       ...form,
+      email: (form.email ?? 'hazratsumaiyarnuranimadrasha@gmail.com').trim(),
       defaultMonthlyFee: Math.max(0, Number(form.defaultMonthlyFee) || 0),
     });
     setSaved(true);
@@ -541,6 +542,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={form.established}
               onChange={(e) => setForm({ ...form, established: e.target.value })}
               className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-semibold text-[#315050]">
+              {t.settings.email}
+            </label>
+            <input
+              type="email"
+              dir="ltr"
+              value={form.email ?? 'hazratsumaiyarnuranimadrasha@gmail.com'}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="hazratsumaiyarnuranimadrasha@gmail.com"
+              className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
