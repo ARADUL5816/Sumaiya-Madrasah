@@ -16,6 +16,7 @@ import { EmblemImage } from './EmblemImage';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PWAInstallButton } from './PWAInstallBanner';
+import { DeveloperCredit } from './DeveloperCredit';
 
 interface LoginViewProps {
   lang: Language;
@@ -275,6 +276,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="mt-4 flex justify-center">
             <PWAInstallButton t={t} mode="inline" />
           </div>
+
+          <DeveloperCredit lang={lang} variant="footer" />
         </div>
       </div>
     </div>

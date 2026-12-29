@@ -12,6 +12,7 @@ import { getTodayISO } from '../data/seed';
 import { firebaseConfig, isOfflinePersistenceEnabled } from '../firebase';
 import type { SyncErrorKind, SyncState, UpsertBatchSummary } from '../utils/cloudSync';
 import { SyncStatusBadge } from './SyncStatusBadge';
+import { DeveloperCredit } from './DeveloperCredit';
 
 interface SettingsViewProps {
   lang: Language;
@@ -723,6 +724,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <span>{t.auth.lockApp}</span>
         </button>
       </section>
+
+      <DeveloperCredit lang={lang} variant="card" />
 
       {/* Restore Confirmation Modal */}
       {pendingBackup && (

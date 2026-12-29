@@ -21,6 +21,7 @@ import { toLocaleDigits, type TranslationDict } from '../i18n';
 import { EmblemImage } from './EmblemImage';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PWAInstallButton } from './PWAInstallBanner';
+import { DeveloperCredit } from './DeveloperCredit';
 
 interface MenuRootViewProps {
   lang: Language;
@@ -356,6 +357,8 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
           </button>
         </div>
       </section>
+
+      <DeveloperCredit lang={lang} variant="card" />
 
       {confirmReset && (
         <div
