@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
@@ -27,14 +27,24 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check preinstalled Android SDK
+        run: |
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: $SDK_PATH"
+          ls -la "$SDK_PATH" || true
+          SDKMANAGER="$SDK_PATH/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          fi
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Install Capacitor 7
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
       - name: Build web app
         run: npm run build
@@ -44,6 +54,7 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
           npx cap sync android
 
       - name: Apply Madrasah app icon and white splash background
@@ -108,10 +119,9 @@ jobs:
           print("Applied Madrasah launcher icons successfully.")
           PYEOF
 
-      - name: Accept Android SDK licenses and build debug APK
+      - name: Build debug APK
         working-directory: android
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
