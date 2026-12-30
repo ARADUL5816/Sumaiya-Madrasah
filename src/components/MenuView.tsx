@@ -15,6 +15,7 @@ import {
   Lock,
   Receipt,
   CalendarCheck,
+  HardDrive,
 } from 'lucide-react';
 import type { Language, MadrasahProfile, MenuView, TabId, UserRole } from '../types';
 import { toLocaleDigits, type TranslationDict } from '../i18n';
@@ -79,6 +80,9 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
   const isAccountant = userRole === 'accountant';
   const isTeacher = userRole === 'teacher';
 
+  const viewOnlyTag =
+    lang === 'bn' ? 'শুধু দেখার জন্য' : lang === 'ar' ? 'للعرض فقط' : 'View only';
+
   return (
     <div className="animate-fade-up space-y-5 pb-6">
       <div>
@@ -104,61 +108,62 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
       <section className="space-y-2">
         <h3 className="px-1 text-xs font-semibold text-[#4D6A6A]">{t.menu.managementSection}</h3>
         <div className="surface-card divide-y divide-[#EEF5F3] overflow-hidden">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('students')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.studentsItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">
-                    {t.menu.studentsDesc} · {toLocaleDigits(studentCount, lang)}
-                  </p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onOpenSubView('students')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Users className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('staff')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <UserCheck className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.staffItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">
-                    {t.menu.staffDesc} · {toLocaleDigits(staffCount, lang)}
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.studentsItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.studentsDesc} · {toLocaleDigits(studentCount, lang)}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
 
-          {isAccountant && (
+          <button
+            type="button"
+            onClick={() => onOpenSubView('staff')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <UserCheck className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.staffItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.staffDesc} · {toLocaleDigits(staffCount, lang)}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
+
+          {!isTeacher && (
             <button
               type="button"
-              onClick={() => onNavigateTab('fees')}
+              onClick={() => onNavigateTab('attendance')}
               className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Receipt className="h-5 w-5" />
+                  <CalendarCheck className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.fees.title}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">{t.fees.subtitle}</p>
+                  <p className="text-sm font-bold text-[#102A2A]">{t.attendance.title}</p>
+                  <p className="text-xs text-[#4D6A6A] truncate">
+                    {t.attendance.subtitle}
+                    {isAccountant && ` · ${viewOnlyTag}`}
+                  </p>
                 </div>
               </div>
               <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
@@ -184,108 +189,157 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
             </button>
           )}
 
-          {(isAdmin || isTeacher) && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('exams')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <FileSpreadsheet className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">
-                    {isTeacher ? t.auth.marksEntryLabel : t.menu.examsItem}
-                  </p>
-                  <p className="text-xs text-[#4D6A6A] truncate">
-                    {t.menu.examsDesc} · {toLocaleDigits(examCount, lang)}
-                  </p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('fees')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Receipt className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.fees.title}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.fees.subtitle}
+                  {isTeacher && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
 
-          {(isAdmin || isAccountant) && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('accounts')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Wallet className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.accountsItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">
-                    {t.menu.accountsDesc} · {toLocaleDigits(accountsCount, lang)}
-                  </p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onOpenSubView('exams')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <FileSpreadsheet className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">
+                  {isTeacher ? t.auth.marksEntryLabel : t.menu.examsItem}
+                </p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.examsDesc} · {toLocaleDigits(examCount, lang)}
+                  {isAccountant && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('reports')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Printer className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.reportsItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">{t.menu.reportsDesc}</p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onOpenSubView('accounts')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Wallet className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.accountsItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.accountsDesc} · {toLocaleDigits(accountsCount, lang)}
+                  {isTeacher && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('notices')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Bell className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.noticesItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">
-                    {t.menu.noticesDesc} · {toLocaleDigits(noticeCount, lang)}
-                  </p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onOpenSubView('reports')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Printer className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.reportsItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.reportsDesc}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onOpenSubView('settings')}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
-                  <Settings className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#102A2A]">{t.menu.settingsItem}</p>
-                  <p className="text-xs text-[#4D6A6A] truncate">{t.menu.settingsDesc}</p>
-                </div>
+          <button
+            type="button"
+            onClick={() => onOpenSubView('notices')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Bell className="h-5 w-5" />
               </div>
-              <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
-            </button>
-          )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.noticesItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.noticesDesc} · {toLocaleDigits(noticeCount, lang)}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenSubView('backup')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <HardDrive className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">
+                  {lang === 'bn'
+                    ? 'ব্যাকআপ ও Google Drive'
+                    : lang === 'ar'
+                      ? 'النسخ الاحتياطي و Google Drive'
+                      : 'Backup & Google Drive'}
+                </p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {lang === 'bn'
+                    ? 'Google Drive-এ ব্যাকআপ সেভ, রিস্টোর ও JSON ডাউনলোড'
+                    : lang === 'ar'
+                      ? 'حفظ واستعادة النسخ عبر Google Drive و JSON'
+                      : 'Save & restore backups via Google Drive or JSON'}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenSubView('settings')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">
+                <Settings className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{t.menu.settingsItem}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {t.menu.settingsDesc}
+                  {!isAdmin && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
         </div>
       </section>
 

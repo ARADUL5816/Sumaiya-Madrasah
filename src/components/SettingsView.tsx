@@ -14,6 +14,7 @@ import type { SyncErrorKind, SyncState, UpsertBatchSummary } from '../utils/clou
 import { SyncStatusBadge } from './SyncStatusBadge';
 import { DeveloperCredit } from './DeveloperCredit';
 import { GoogleDriveBackupCard } from './GoogleDriveBackupCard';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface SettingsViewProps {
   lang: Language;
@@ -33,6 +34,8 @@ interface SettingsViewProps {
   onRestoreBackup: (data: MadrasahBackupData) => void;
   onLockApp: () => void;
   onBack: () => void;
+  focusSection?: 'backup';
+  readOnly?: boolean;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -53,7 +56,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRestoreBackup,
   onLockApp,
   onBack,
+  focusSection,
+  readOnly = false,
 }) => {
+  const backupSectionRef = useRef<HTMLElement | null>(null);
   const [form, setForm] = useState<MadrasahProfile>(profile);
   const [saved, setSaved] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ kind: 'success' | 'warn'; text: string } | null>(null);
@@ -78,6 +84,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [profile]);
 
   useEffect(() => {
+    if (focusSection === 'backup') {
+      const timer = window.setTimeout(() => {
+        backupSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [focusSection]);
+
+  useEffect(() => {
     setPinUsername(credentials[pinRole].username);
     setCurrentPin('');
     setNewPin('');
@@ -87,6 +102,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSavePin = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const cleanUser = pinUsername.trim();
     const nextPass = newPin.trim();
     const confirmPass = confirmPin.trim();
@@ -120,6 +136,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     onSave({
       ...form,
       email: (form.email ?? 'hazratsumaiyarnuranimadrasha@gmail.com').trim(),
@@ -146,6 +163,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (readOnly) {
+      e.target.value = '';
+      return;
+    }
     const file = e.target.files?.[0];
     // Reset input value so the same file can be re-selected later if needed
     e.target.value = '';
@@ -166,7 +187,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleConfirmRestore = () => {
-    if (!pendingBackup) return;
+    if (readOnly || !pendingBackup) return;
     onRestoreBackup(pendingBackup.data);
     setPendingBackup(null);
     setBackupMessage({ kind: 'success', text: t.settings.importSuccess });
@@ -189,6 +210,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p className="text-xs text-[#4D6A6A]">{t.settings.subtitle}</p>
         </div>
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* Cloud Sync (Firebase Firestore) Card */}
       <section className="surface-card space-y-4 p-4 sm:p-6">
@@ -256,8 +279,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <button
             type="button"
-            disabled={syncBusy || pushBusy || syncState === 'syncing'}
+            disabled={readOnly || syncBusy || pushBusy || syncState === 'syncing'}
             onClick={async () => {
+              if (readOnly) return;
               setSyncBusy(true);
               setSyncMessage(null);
               const res = await onSyncNow();
@@ -281,8 +305,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             type="button"
-            disabled={pushBusy || syncBusy || syncState === 'syncing'}
+            disabled={readOnly || pushBusy || syncBusy || syncState === 'syncing'}
             onClick={async () => {
+              if (readOnly) return;
               setPushBusy(true);
               setSyncMessage(null);
               const summary = await onPushAllLocal();
@@ -340,7 +365,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Backup & Restore Card */}
-      <section className="surface-card space-y-4 p-4 sm:p-6">
+      <section
+        id="backup-restore"
+        ref={backupSectionRef}
+        className={`surface-card scroll-mt-20 space-y-4 p-4 sm:p-6 ${
+          focusSection === 'backup' ? 'ring-2 ring-[#0F5C5C]/25' : ''
+        }`}
+      >
         <div>
           <h3 className="text-base font-bold text-[#102A2A]">{t.settings.backupTitle}</h3>
           <p className="mt-1 text-xs leading-relaxed text-[#4D6A6A] sm:text-sm">
@@ -375,6 +406,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </p>
 
+        <GoogleDriveBackupCard
+          lang={lang}
+          t={t}
+          backupData={backupData}
+          onRestoreBackup={onRestoreBackup}
+          readOnly={readOnly}
+        />
+
         <input
           ref={fileInputRef}
           type="file"
@@ -396,8 +435,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-4 text-sm font-semibold text-[#0F5C5C] transition-colors hover:bg-[#D2EAE4] active:scale-[0.99]"
+            disabled={readOnly}
+            onClick={() => !readOnly && fileInputRef.current?.click()}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-4 text-sm font-semibold text-[#0F5C5C] transition-colors hover:bg-[#D2EAE4] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <Upload className="h-4.5 w-4.5 shrink-0" />
             <span>{t.settings.importBackup}</span>
@@ -421,18 +461,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>{backupMessage.text}</span>
           </div>
         )}
-
-        <GoogleDriveBackupCard
-          lang={lang}
-          t={t}
-          backupData={backupData}
-          onRestoreBackup={onRestoreBackup}
-        />
       </section>
 
       {/* Madrasah Profile Form */}
       <form onSubmit={handleSubmit} className="surface-card space-y-4 p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        <fieldset disabled={readOnly} className="grid grid-cols-1 gap-3.5 md:grid-cols-2 disabled:opacity-80">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#315050]">
               {t.settings.madrasahNameBn}
@@ -567,7 +600,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
             />
           </div>
-        </div>
+        </fieldset>
 
         {saved && (
           <div className="flex items-center gap-2 rounded-xl bg-[#E6F4F1] px-4 py-3 text-sm font-semibold text-[#0F5C5C]">
@@ -576,13 +609,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
 
-        <button
-          type="submit"
-          className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-base font-semibold text-white hover:bg-[#0A4343]"
-        >
-          <Save className="h-4.5 w-4.5" />
-          <span>{t.save}</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="submit"
+            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-base font-semibold text-white hover:bg-[#0A4343]"
+          >
+            <Save className="h-4.5 w-4.5" />
+            <span>{t.save}</span>
+          </button>
+        )}
       </form>
 
       {/* Change Password / PIN Card */}
@@ -597,6 +632,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-75">
         <div className="grid grid-cols-3 gap-2">
           {(['admin', 'accountant', 'teacher'] as UserRole[]).map((role) => {
             const label =
@@ -689,6 +725,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
         </div>
+        </fieldset>
 
         {pinMessage && (
           <div
@@ -708,13 +745,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
 
-        <button
-          type="submit"
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343]"
-        >
-          <KeyRound className="h-4 w-4" />
-          <span>{t.auth.savePinBtn}</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="submit"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343]"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>{t.auth.savePinBtn}</span>
+          </button>
+        )}
       </form>
 
       {/* Lock App Card */}

@@ -2,7 +2,7 @@ export type Language = 'bn' | 'ar' | 'en';
 
 export type TabId = 'home' | 'attendance' | 'fees' | 'menu';
 
-export type MenuView = 'root' | 'students' | 'staff' | 'exams' | 'accounts' | 'reports' | 'notices' | 'settings';
+export type MenuView = 'root' | 'students' | 'staff' | 'exams' | 'accounts' | 'reports' | 'notices' | 'settings' | 'backup';
 
 export type ClassId = 'play' | 'nursery' | 'nurani1' | 'nurani2' | 'nurani3' | 'class4' | 'class5' | 'hifz';
 

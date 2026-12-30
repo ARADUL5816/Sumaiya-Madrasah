@@ -3,6 +3,7 @@ import { Check, CheckCheck, Clock, X, Save, CheckCircle2 } from 'lucide-react';
 import type { AttendanceMap, AttendanceStatus, ClassId, Language, Student } from '../types';
 import { CLASS_IDS, formatDate, toLocaleDigits, type TranslationDict } from '../i18n';
 import { getTodayISO } from '../data/seed';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface AttendanceViewProps {
   lang: Language;
@@ -10,6 +11,7 @@ interface AttendanceViewProps {
   students: Student[];
   attendance: AttendanceMap;
   onSaveDayClass: (date: string, records: Record<string, AttendanceStatus>) => void;
+  readOnly?: boolean;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
@@ -18,6 +20,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   students,
   attendance,
   onSaveDayClass,
+  readOnly = false,
 }) => {
   const [selectedClass, setSelectedClass] = useState<ClassId>('play');
   const [selectedDate, setSelectedDate] = useState<string>(getTodayISO());
@@ -45,11 +48,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   }, [selectedDate, selectedClass, attendance, classStudents]);
 
   const setStatus = (studentId: string, status: AttendanceStatus) => {
+    if (readOnly) return;
     setDraft((prev) => ({ ...prev, [studentId]: status }));
     setSavedToast(false);
   };
 
   const handleMarkAllPresent = () => {
+    if (readOnly) return;
     const all: Record<string, AttendanceStatus> = {};
     for (const s of classStudents) {
       all[s.id] = 'present';
@@ -59,6 +64,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   };
 
   const handleSave = () => {
+    if (readOnly) return;
     onSaveDayClass(selectedDate, draft);
     setSavedToast(true);
     window.setTimeout(() => setSavedToast(false), 3000);
@@ -86,6 +92,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         <h2 className="text-lg font-bold text-[#102A2A] sm:text-xl">{t.attendance.title}</h2>
         <p className="text-xs text-[#4D6A6A]">{t.attendance.subtitle}</p>
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* Class & Date Selection */}
       <div className="surface-card p-4 space-y-3.5">
@@ -156,7 +164,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         <p className="text-xs font-medium text-[#4D6A6A] tabular-nums">
           {formatDate(selectedDate, lang)} · {t.classes[selectedClass]}
         </p>
-        {classStudents.length > 0 && (
+        {!readOnly && classStudents.length > 0 && (
           <button
             type="button"
             onClick={handleMarkAllPresent}
@@ -198,12 +206,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 <div className="grid grid-cols-3 gap-2 sm:w-auto sm:shrink-0" role="group" aria-label={student.name}>
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => setStatus(student.id, 'present')}
                     aria-pressed={current === 'present'}
-                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
                       current === 'present'
                         ? 'bg-[#0F5C5C] text-white'
-                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#E1EFEA]'
+                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#E1EFEA] disabled:opacity-60 disabled:hover:bg-[#F1F6F5]'
                     }`}
                   >
                     <Check className="h-3.5 w-3.5 shrink-0" />
@@ -212,12 +221,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => setStatus(student.id, 'absent')}
                     aria-pressed={current === 'absent'}
-                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
                       current === 'absent'
                         ? 'bg-[#B91C1C] text-white'
-                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#FCECEC]'
+                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#FCECEC] disabled:opacity-60 disabled:hover:bg-[#F1F6F5]'
                     }`}
                   >
                     <X className="h-3.5 w-3.5 shrink-0" />
@@ -226,12 +236,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => setStatus(student.id, 'leave')}
                     aria-pressed={current === 'leave'}
-                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
                       current === 'leave'
                         ? 'bg-[#B45309] text-white'
-                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#FDF3E3]'
+                        : 'bg-[#F1F6F5] text-[#315050] hover:bg-[#FDF3E3] disabled:opacity-60 disabled:hover:bg-[#F1F6F5]'
                     }`}
                   >
                     <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -245,7 +256,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       )}
 
       {/* Save Button + Confirmation */}
-      {classStudents.length > 0 && (
+      {!readOnly && classStudents.length > 0 && (
         <div className="space-y-2.5 pt-1">
           {savedToast && (
             <div

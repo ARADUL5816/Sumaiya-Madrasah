@@ -23,6 +23,7 @@ import {
 } from '../i18n';
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
 import { ReceiptModal } from './ReceiptModal';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface FeesViewProps {
   lang: Language;
@@ -35,6 +36,7 @@ interface FeesViewProps {
   onClearPreselected?: () => void;
   onAddPayment: (payment: Omit<FeePayment, 'id' | 'receiptNo'>) => FeePayment;
   onDeletePayment: (id: string) => void;
+  readOnly?: boolean;
 }
 
 const FEE_TYPES: FeeType[] = ['monthly', 'admission', 'exam', 'books'];
@@ -51,8 +53,11 @@ export const FeesView: React.FC<FeesViewProps> = ({
   onClearPreselected,
   onAddPayment,
   onDeletePayment,
+  readOnly = false,
 }) => {
-  const [subTab, setSubTab] = useState<'collect' | 'due' | 'receipts'>(initialSubTab);
+  const [subTab, setSubTab] = useState<'collect' | 'due' | 'receipts'>(
+    readOnly && initialSubTab === 'collect' ? 'receipts' : initialSubTab,
+  );
   const [month, setMonth] = useState<string>(getCurrentMonthISO());
 
   // Collect Form State
@@ -67,11 +72,11 @@ export const FeesView: React.FC<FeesViewProps> = ({
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
-    setSubTab(initialSubTab);
-  }, [initialSubTab]);
+    setSubTab(readOnly && initialSubTab === 'collect' ? 'receipts' : initialSubTab);
+  }, [initialSubTab, readOnly]);
 
   useEffect(() => {
-    if (preselectedStudentId) {
+    if (preselectedStudentId && !readOnly) {
       setStudentId(preselectedStudentId);
       setSubTab('collect');
       const st = students.find((s) => s.id === preselectedStudentId);
@@ -79,7 +84,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
       onClearPreselected?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preselectedStudentId]);
+  }, [preselectedStudentId, readOnly]);
 
   const monthPayments = useMemo(
     () =>
@@ -140,6 +145,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
   const handleRecordPayment = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!studentId) {
       setFormError(t.fees.selectStudentError);
       return;
@@ -168,6 +174,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
   };
 
   const jumpToCollect = (sid: string) => {
+    if (readOnly) return;
     const st = students.find((s) => s.id === sid);
     setStudentId(sid);
     setFeeType('monthly');
@@ -192,6 +199,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
           className="min-h-[42px] rounded-xl border border-[#CEE0DC] bg-white px-3 text-xs font-semibold text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:outline-none"
         />
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* Month Summary Bar */}
       <div className="grid grid-cols-3 gap-2.5">
@@ -245,6 +254,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
       {/* Tab 1: Collect Fee Form */}
       {subTab === 'collect' && (
         <form onSubmit={handleRecordPayment} className="surface-card space-y-4 p-4 sm:p-6">
+          <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-75">
           <div>
             <label htmlFor="fee-student" className="mb-1 block text-xs font-semibold text-[#315050]">
               {t.fees.selectStudent} *
@@ -384,14 +394,17 @@ export const FeesView: React.FC<FeesViewProps> = ({
           {formError && (
             <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{formError}</p>
           )}
+          </fieldset>
 
-          <button
-            type="submit"
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99]"
-          >
-            <Printer className="h-5 w-5" />
-            <span>{t.fees.recordPayment}</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="submit"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99]"
+            >
+              <Printer className="h-5 w-5" />
+              <span>{t.fees.recordPayment}</span>
+            </button>
+          )}
         </form>
       )}
 
@@ -432,13 +445,15 @@ export const FeesView: React.FC<FeesViewProps> = ({
                   <span className="text-sm font-bold text-[#B45309] tabular-nums">
                     {formatCurrency(st.monthlyFee, lang)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => jumpToCollect(st.id)}
-                    className="min-h-[38px] rounded-lg bg-[#0F5C5C] px-3.5 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap"
-                  >
-                    {t.fees.payNow}
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => jumpToCollect(st.id)}
+                      className="min-h-[38px] rounded-lg bg-[#0F5C5C] px-3.5 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap"
+                    >
+                      {t.fees.payNow}
+                    </button>
+                  )}
                 </div>
               </div>
             ))
@@ -499,14 +514,16 @@ export const FeesView: React.FC<FeesViewProps> = ({
                         <Printer className="h-3.5 w-3.5" />
                         <span>{t.fees.viewReceipt}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingPaymentId(payment.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
-                        aria-label={t.delete}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingPaymentId(payment.id)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
+                          aria-label={t.delete}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -529,7 +546,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
       )}
 
       {/* Delete Payment Confirm */}
-      {deletingPaymentId && (
+      {!readOnly && deletingPaymentId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 no-print"
           onClick={() => setDeletingPaymentId(null)}

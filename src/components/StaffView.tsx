@@ -33,6 +33,7 @@ import {
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { PrintPreviewModal } from './PrintPreviewModal';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface StaffViewProps {
   lang: Language;
@@ -48,6 +49,7 @@ interface StaffViewProps {
   onAddSalaryPayment: (payment: Omit<SalaryPayment, 'id'>) => void;
   onDeleteSalaryPayment: (id: string) => void;
   onBack: () => void;
+  readOnly?: boolean;
 }
 
 const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'bkash', 'nagad', 'bank'];
@@ -66,6 +68,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   onAddSalaryPayment,
   onDeleteSalaryPayment,
   onBack,
+  readOnly = false,
 }) => {
   const [tab, setTab] = useState<'directory' | 'attendance' | 'salary'>('directory');
 
@@ -167,6 +170,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   }, [staff, attDraft]);
 
   const openAddModal = () => {
+    if (readOnly) return;
     setEditing(null);
     setName('');
     setDesignation('');
@@ -179,6 +183,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   const openEditModal = (member: StaffMember) => {
+    if (readOnly) return;
     setEditing(member);
     setName(member.name);
     setDesignation(member.designation);
@@ -192,6 +197,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
   const handleSaveStaff = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!name.trim() || !designation.trim() || !phone.trim()) {
       setFormError(t.staff.requiredError);
       return;
@@ -213,6 +219,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   const handleMarkAllPresent = () => {
+    if (readOnly) return;
     const next: Record<string, AttendanceStatus> = {};
     for (const m of staff) next[m.id] = 'present';
     setAttDraft(next);
@@ -220,12 +227,14 @@ export const StaffView: React.FC<StaffViewProps> = ({
   };
 
   const handleSaveAttendance = () => {
+    if (readOnly) return;
     onSaveAttendance(attDate, attDraft);
     setAttSaved(true);
     window.setTimeout(() => setAttSaved(false), 3000);
   };
 
   const jumpToPaySalary = (member: StaffMember) => {
+    if (readOnly) return;
     setSalStaffId(member.id);
     setSalAmount(String(member.monthlySalary));
     setSalNote('');
@@ -236,6 +245,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
   const handleRecordSalary = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const numeric = Number(salAmount);
     if (!salStaffId || !numeric || Number.isNaN(numeric) || numeric <= 0) {
       setSalError(t.staff.salaryError);
@@ -278,15 +288,19 @@ export const StaffView: React.FC<StaffViewProps> = ({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap shrink-0"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span>{t.staff.addNew}</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap shrink-0"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>{t.staff.addNew}</span>
+          </button>
+        )}
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* 3 Segmented Tabs */}
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#E4F0ED] p-1">
@@ -319,14 +333,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
           <div className="surface-card px-6 py-12 text-center">
             <p className="text-base font-bold text-[#102A2A]">{t.staff.emptyTitle}</p>
             <p className="mt-1 text-sm text-[#4D6A6A]">{t.staff.emptyBody}</p>
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>{t.staff.addNew}</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>{t.staff.addNew}</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -377,33 +393,37 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         <Phone className="h-3.5 w-3.5" />
                         <span>{t.staff.callAction}</span>
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => jumpToPaySalary(member)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#EBF5F2] px-3 text-xs font-semibold text-[#102A2A] hover:bg-[#DAEBE6] whitespace-nowrap"
-                      >
-                        <Wallet className="h-3.5 w-3.5 text-[#0F5C5C]" />
-                        <span>{t.staff.paySalaryAction}</span>
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => jumpToPaySalary(member)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#EBF5F2] px-3 text-xs font-semibold text-[#102A2A] hover:bg-[#DAEBE6] whitespace-nowrap"
+                        >
+                          <Wallet className="h-3.5 w-3.5 text-[#0F5C5C]" />
+                          <span>{t.staff.paySalaryAction}</span>
+                        </button>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(member)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
-                        aria-label={t.edit}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingStaffId(member.id)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-red-50 hover:text-red-600"
-                        aria-label={t.delete}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(member)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
+                          aria-label={t.edit}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingStaffId(member.id)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-red-50 hover:text-red-600"
+                          aria-label={t.delete}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </article>
               );
@@ -429,7 +449,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F7FBFA] px-3.5 text-sm font-medium text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
                 />
               </div>
-              {staff.length > 0 && (
+              {!readOnly && staff.length > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllPresent}
@@ -486,13 +506,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   <div className="grid grid-cols-3 gap-2 sm:shrink-0" role="group" aria-label={member.name}>
                     <button
                       type="button"
+                      disabled={readOnly}
                       onClick={() => {
+                        if (readOnly) return;
                         setAttDraft((prev) => ({ ...prev, [member.id]: 'present' }));
                         setAttSaved(false);
                       }}
                       aria-pressed={current === 'present'}
-                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        current === 'present' ? 'bg-[#0F5C5C] text-white' : 'bg-[#F1F6F5] text-[#315050]'
+                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
+                        current === 'present' ? 'bg-[#0F5C5C] text-white' : 'bg-[#F1F6F5] text-[#315050] disabled:opacity-60'
                       }`}
                     >
                       <Check className="h-3.5 w-3.5 shrink-0" />
@@ -501,13 +523,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
                     <button
                       type="button"
+                      disabled={readOnly}
                       onClick={() => {
+                        if (readOnly) return;
                         setAttDraft((prev) => ({ ...prev, [member.id]: 'absent' }));
                         setAttSaved(false);
                       }}
                       aria-pressed={current === 'absent'}
-                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        current === 'absent' ? 'bg-[#B91C1C] text-white' : 'bg-[#F1F6F5] text-[#315050]'
+                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
+                        current === 'absent' ? 'bg-[#B91C1C] text-white' : 'bg-[#F1F6F5] text-[#315050] disabled:opacity-60'
                       }`}
                     >
                       <X className="h-3.5 w-3.5 shrink-0" />
@@ -516,13 +540,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
                     <button
                       type="button"
+                      disabled={readOnly}
                       onClick={() => {
+                        if (readOnly) return;
                         setAttDraft((prev) => ({ ...prev, [member.id]: 'leave' }));
                         setAttSaved(false);
                       }}
                       aria-pressed={current === 'leave'}
-                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        current === 'leave' ? 'bg-[#B45309] text-white' : 'bg-[#F1F6F5] text-[#315050]'
+                      className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap disabled:cursor-default ${
+                        current === 'leave' ? 'bg-[#B45309] text-white' : 'bg-[#F1F6F5] text-[#315050] disabled:opacity-60'
                       }`}
                     >
                       <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -541,7 +567,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             </div>
           )}
 
-          {staff.length > 0 && (
+          {!readOnly && staff.length > 0 && (
             <button
               type="button"
               onClick={handleSaveAttendance}
@@ -590,6 +616,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
           </div>
 
           {/* Pay Salary Form */}
+          {!readOnly && (
           <form onSubmit={handleRecordSalary} className="surface-card space-y-3.5 p-4 sm:p-5">
             <div>
               <label htmlFor="sal-staff" className="mb-1 block text-xs font-semibold text-[#315050]">
@@ -690,6 +717,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               <span>{t.staff.recordSalary}</span>
             </button>
           </form>
+          )}
 
           {/* Salary History */}
           <section className="space-y-2.5">
@@ -730,14 +758,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingSalaryId(pay.id)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
-                          aria-label={t.delete}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingSalaryId(pay.id)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
+                            aria-label={t.delete}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -749,7 +779,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
       )}
 
       {/* Register / Edit Staff Modal */}
-      {showForm && (
+      {!readOnly && showForm && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
           onClick={() => setShowForm(false)}
@@ -866,7 +896,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
       )}
 
       {/* Delete Staff Confirm */}
-      {deletingStaffId && (
+      {!readOnly && deletingStaffId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDeletingStaffId(null)}
@@ -903,7 +933,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
       )}
 
       {/* Delete Salary Confirm */}
-      {deletingSalaryId && (
+      {!readOnly && deletingSalaryId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDeletingSalaryId(null)}

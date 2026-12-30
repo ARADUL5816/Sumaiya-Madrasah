@@ -23,6 +23,7 @@ import {
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { PrintPreviewModal } from './PrintPreviewModal';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface AccountsViewProps {
   lang: Language;
@@ -33,6 +34,7 @@ interface AccountsViewProps {
   onAddEntry: (entry: Omit<AccountEntry, 'id'>) => void;
   onDeleteEntry: (id: string) => void;
   onBack: () => void;
+  readOnly?: boolean;
 }
 
 const CATEGORIES_BY_TYPE: Record<AccountType, string[]> = {
@@ -52,9 +54,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onAddEntry,
   onDeleteEntry,
   onBack,
+  readOnly = false,
 }) => {
   const [month, setMonth] = useState<string>(getCurrentMonthISO());
-  const [tab, setTab] = useState<'entry' | 'ledger' | 'report'>('entry');
+  const [tab, setTab] = useState<'entry' | 'ledger' | 'report'>(readOnly ? 'ledger' : 'entry');
   const [showPrintPreview, setShowPrintPreview] = useState(false);
 
   // Entry form state
@@ -137,6 +140,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleSaveEntry = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const numericAmount = Number(amount);
     if (!numericAmount || Number.isNaN(numericAmount) || numericAmount <= 0) {
       setFormError(t.accounts.invalidAmount);
@@ -271,6 +275,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         />
       </div>
 
+      {readOnly && <ReadOnlyBanner lang={lang} />}
+
       {/* 4 Monthly Summary KPI Cards */}
       <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="surface-card p-3.5">
@@ -333,6 +339,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       {/* Tab 1: Daily Entry Form */}
       {tab === 'entry' && (
         <form onSubmit={handleSaveEntry} className="surface-card space-y-4 p-4 sm:p-6">
+          <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-75">
           <div>
             <p className="mb-1.5 text-xs font-semibold text-[#315050]">{t.accounts.typeLabel}</p>
             <div className="grid grid-cols-3 gap-2">
@@ -490,6 +497,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           {formError && (
             <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">{formError}</p>
           )}
+          </fieldset>
 
           {savedToast && (
             <div
@@ -501,13 +509,15 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </div>
           )}
 
-          <button
-            type="submit"
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99]"
-          >
-            <Save className="h-5 w-5" />
-            <span>{t.accounts.saveEntry}</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="submit"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99]"
+            >
+              <Save className="h-5 w-5" />
+              <span>{t.accounts.saveEntry}</span>
+            </button>
+          )}
         </form>
       )}
 
@@ -631,14 +641,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         {isExpense ? '-' : '+'}
                         {formatCurrency(entry.amount, lang)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingId(entry.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
-                        aria-label={t.delete}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingId(entry.id)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600"
+                          aria-label={t.delete}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -788,7 +800,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       })()}
 
       {/* Delete Confirm Modal */}
-      {deletingId && (
+      {!readOnly && deletingId && (
         <div
           className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDeletingId(null)}

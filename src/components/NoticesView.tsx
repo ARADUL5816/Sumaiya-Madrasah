@@ -13,6 +13,7 @@ import { getTodayISO } from '../data/seed';
 import { SendMessageModal } from './SendMessageModal';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { PrintPreviewModal } from './PrintPreviewModal';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface NoticesViewProps {
   lang: Language;
@@ -24,6 +25,7 @@ interface NoticesViewProps {
   onUpdateNotice: (notice: Notice) => void;
   onDeleteNotice: (id: string) => void;
   onBack?: () => void;
+  readOnly?: boolean;
 }
 
 const CATEGORIES: NoticeCategory[] = ['general', 'exam', 'holiday', 'meeting'];
@@ -51,6 +53,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
   onUpdateNotice,
   onDeleteNotice,
   onBack,
+  readOnly = false,
 }) => {
   const [filterCategory, setFilterCategory] = useState<'all' | NoticeCategory>('all');
   const [showForm, setShowForm] = useState(false);
@@ -80,6 +83,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
     });
 
   const openCreateForm = () => {
+    if (readOnly) return;
     setEditingNotice(null);
     setTitle('');
     setBody('');
@@ -91,6 +95,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
   };
 
   const openEditForm = (notice: Notice) => {
+    if (readOnly) return;
     setEditingNotice(notice);
     setTitle(notice.title);
     setBody(notice.body);
@@ -102,12 +107,14 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
   };
 
   const openMessageModal = (notice: Notice | null = null) => {
+    if (readOnly) return;
     setMessageInitialNotice(notice);
     setMessageModalOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!title.trim() || !body.trim()) {
       setError(t.notices.requiredError);
       return;
@@ -165,25 +172,29 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openMessageModal(null)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#E6F4F1] px-3.5 text-xs font-semibold text-[#0F5C5C] hover:bg-[#D5EBE6] whitespace-nowrap shrink-0"
-          >
-            <Users className="h-4 w-4" />
-            <span>{lang === 'bn' ? 'সবার কাছে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Broadcast All'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            <span>{t.notices.addNew}</span>
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openMessageModal(null)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#E6F4F1] px-3.5 text-xs font-semibold text-[#0F5C5C] hover:bg-[#D5EBE6] whitespace-nowrap shrink-0"
+            >
+              <Users className="h-4 w-4" />
+              <span>{lang === 'bn' ? 'সবার কাছে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Broadcast All'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t.notices.addNew}</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* Category Filter Row */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -251,14 +262,18 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
 
                 {/* Card Actions */}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EEF5F3] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => openMessageModal(notice)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#DCECE8]"
-                  >
-                    <Users className="h-3.5 w-3.5" />
-                    <span>{lang === 'bn' ? 'সবাইকে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Send to All'}</span>
-                  </button>
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      onClick={() => openMessageModal(notice)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#DCECE8]"
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                      <span>{lang === 'bn' ? 'সবাইকে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Send to All'}</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
 
                   <div className="flex items-center gap-1">
                     <button
@@ -270,24 +285,28 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
                     >
                       <Printer className="h-4 w-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(notice)}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
-                      aria-label={t.edit}
-                      title={t.edit}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingId(notice.id)}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[#648282] hover:bg-red-50 hover:text-red-600"
-                      aria-label={t.delete}
-                      title={t.delete}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {!readOnly && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(notice)}
+                          className="flex h-10 w-10 items-center justify-center rounded-xl text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
+                          aria-label={t.edit}
+                          title={t.edit}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingId(notice.id)}
+                          className="flex h-10 w-10 items-center justify-center rounded-xl text-[#648282] hover:bg-red-50 hover:text-red-600"
+                          aria-label={t.delete}
+                          title={t.delete}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </article>
@@ -297,7 +316,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
       )}
 
       {/* Create / Edit Notice Modal */}
-      {showForm && (
+      {!readOnly && showForm && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
           onClick={() => setShowForm(false)}
@@ -421,7 +440,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
       )}
 
       {/* Delete Confirm */}
-      {deletingId && (
+      {!readOnly && deletingId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDeletingId(null)}
@@ -455,7 +474,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
       )}
 
       {/* Send Message to Guardian Modal */}
-      {messageModalOpen && (
+      {!readOnly && messageModalOpen && (
         <SendMessageModal
           lang={lang}
           t={t}

@@ -18,6 +18,7 @@ import {
   type TranslationDict,
 } from '../i18n';
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface StudentsViewProps {
   lang: Language;
@@ -32,6 +33,8 @@ interface StudentsViewProps {
   onDeleteStudent: (id: string) => void;
   onCollectFeeForStudent: (studentId: string) => void;
   onBack?: () => void;
+  readOnly?: boolean;
+  canCollectFee?: boolean;
 }
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
@@ -47,10 +50,12 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onDeleteStudent,
   onCollectFeeForStudent,
   onBack,
+  readOnly = false,
+  canCollectFee = true,
 }) => {
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<ClassId | 'all'>(initialClassFilter);
-  const [showForm, setShowForm] = useState(initialOpenAdd);
+  const [showForm, setShowForm] = useState(!readOnly && initialOpenAdd);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -70,11 +75,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   }, [initialClassFilter]);
 
   useEffect(() => {
-    if (initialOpenAdd) {
+    if (initialOpenAdd && !readOnly) {
       openAddModal();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialOpenAdd]);
+  }, [initialOpenAdd, readOnly]);
 
   const currentMonth = getCurrentMonthISO();
   const paidIds = useMemo(() => {
@@ -107,6 +112,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   }, [students, classFilter, search]);
 
   const openAddModal = () => {
+    if (readOnly) return;
     const targetClass: ClassId = classFilter !== 'all' ? classFilter : 'nurani1';
     const nextRoll =
       Math.max(
@@ -127,6 +133,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   const openEditModal = (student: Student) => {
+    if (readOnly) return;
     setEditingStudent(student);
     setName(student.name);
     setAdmissionNo(student.admissionNo);
@@ -142,6 +149,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!name.trim() || !guardianName.trim() || !phone.trim() || !roll.trim()) {
       setFormError(t.students.requiredError);
       return;
@@ -238,16 +246,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <Download className="h-4 w-4 text-[#0F5C5C]" />
             <span className="hidden sm:inline">{t.students.exportCsv}</span>
           </button>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>{t.students.addNew}</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-4 text-xs font-semibold text-white hover:bg-[#0A4343] whitespace-nowrap"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>{t.students.addNew}</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {readOnly && <ReadOnlyBanner lang={lang} />}
 
       {/* Search + Class Filter */}
       <div className="surface-card p-3.5 space-y-3">
@@ -300,14 +312,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         <div className="surface-card px-6 py-12 text-center">
           <p className="text-base font-semibold text-[#102A2A]">{t.students.emptyTitle}</p>
           <p className="mt-1 text-sm text-[#4D6A6A]">{t.students.emptyBody}</p>
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>{t.students.addNew}</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>{t.students.addNew}</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -358,33 +372,37 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       <Phone className="h-3.5 w-3.5" />
                       <span>{t.students.callGuardian}</span>
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => onCollectFeeForStudent(student.id)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#EBF5F2] px-3 text-xs font-semibold text-[#102A2A] hover:bg-[#DAEBE6] whitespace-nowrap"
-                    >
-                      <Receipt className="h-3.5 w-3.5 text-[#0F5C5C]" />
-                      <span>{t.students.collectFeeAction}</span>
-                    </button>
+                    {canCollectFee && (
+                      <button
+                        type="button"
+                        onClick={() => onCollectFeeForStudent(student.id)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#EBF5F2] px-3 text-xs font-semibold text-[#102A2A] hover:bg-[#DAEBE6] whitespace-nowrap"
+                      >
+                        <Receipt className="h-3.5 w-3.5 text-[#0F5C5C]" />
+                        <span>{t.students.collectFeeAction}</span>
+                      </button>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(student)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
-                      aria-label={t.edit}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingId(student.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-red-50 hover:text-red-600"
-                      aria-label={t.delete}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {!readOnly && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(student)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-[#EBF5F2] hover:text-[#0F5C5C]"
+                        aria-label={t.edit}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingId(student.id)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[#4D6A6A] hover:bg-red-50 hover:text-red-600"
+                        aria-label={t.delete}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             );
@@ -393,7 +411,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       )}
 
       {/* Add / Edit Modal Sheet */}
-      {showForm && (
+      {!readOnly && showForm && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
           onClick={() => setShowForm(false)}
@@ -554,7 +572,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       )}
 
       {/* Delete Confirm Modal */}
-      {deletingId && (
+      {!readOnly && deletingId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDeletingId(null)}

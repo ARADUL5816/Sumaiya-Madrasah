@@ -361,6 +361,17 @@ export default function App() {
   }, [applyCloudSnapshot, attachLiveListeners]);
 
   const handlePushAllLocalToCloud = React.useCallback(async (): Promise<UpsertBatchSummary> => {
+    if (session?.role !== 'admin') {
+      return {
+        upserted: 0,
+        failed: 0,
+        failedPaths: [],
+        errorKind: 'permission',
+        studentsAttempted: 0,
+        studentsUpserted: 0,
+        studentsFailed: 0,
+      };
+    }
     if (!navigator.onLine) {
       setSyncState('offline');
       setSyncErrorKind('offline');
@@ -392,7 +403,7 @@ export default function App() {
     }
     attachLiveListeners();
     return summary;
-  }, [attachLiveListeners, handleCloudError]);
+  }, [attachLiveListeners, handleCloudError, session?.role]);
 
   // Initial background sync from Firestore (after instant LocalStorage boot) + online/offline monitoring
   useEffect(() => {
@@ -418,27 +429,13 @@ export default function App() {
     };
   }, [runCloudSync]);
 
-  // Enforce strict role-based navigation guard
+  // Keep non-admin users off the admin-only home dashboard tab
   useEffect(() => {
     if (!session) return;
-    if (session.role === 'accountant') {
-      const allowed =
-        activeTab === 'fees' ||
-        (activeTab === 'menu' && (menuView === 'root' || menuView === 'accounts'));
-      if (!allowed) {
-        setActiveTab('fees');
-        setMenuView('root');
-      }
-    } else if (session.role === 'teacher') {
-      const allowed =
-        activeTab === 'attendance' ||
-        (activeTab === 'menu' && (menuView === 'root' || menuView === 'exams'));
-      if (!allowed) {
-        setActiveTab('attendance');
-        setMenuView('root');
-      }
+    if (session.role !== 'admin' && activeTab === 'home') {
+      setActiveTab(getLandingTabForRole(session.role));
     }
-  }, [session, activeTab, menuView]);
+  }, [session, activeTab]);
 
   const handleLogin = (username: string, role: UserRole) => {
     const next: AuthSession = {
@@ -454,6 +451,7 @@ export default function App() {
   };
 
   const handleSaveCredentials = (next: RoleCredentialsMap) => {
+    if (session?.role !== 'admin') return;
     setCredentials(next);
     saveCredentials(next);
   };
@@ -469,6 +467,7 @@ export default function App() {
   };
 
   const handleAddStudent = (data: Omit<Student, 'id'>) => {
+    if (session?.role !== 'admin') return;
     const newStudent: Student = {
       ...data,
       id: createDocId('st'),
@@ -482,6 +481,7 @@ export default function App() {
   };
 
   const handleUpdateStudent = (updated: Student) => {
+    if (session?.role !== 'admin') return;
     const next = students.map((s) => (s.id === updated.id ? updated : s));
     setStudents(next);
     saveStudents(next);
@@ -490,6 +490,7 @@ export default function App() {
   };
 
   const handleDeleteStudent = (id: string) => {
+    if (session?.role !== 'admin') return;
     const next = students.filter((s) => s.id !== id);
     recordDeletedId(COLLECTIONS.students, id);
     setStudents(next);
@@ -499,6 +500,7 @@ export default function App() {
   };
 
   const handleSaveDayAttendance = (date: string, records: Record<string, AttendanceStatus>) => {
+    if (session?.role !== 'admin' && session?.role !== 'teacher') return;
     const mergedDay = {
       ...(attendance[date] ?? {}),
       ...records,
@@ -515,6 +517,9 @@ export default function App() {
   };
 
   const handleAddPayment = (data: Omit<FeePayment, 'id' | 'receiptNo'>): FeePayment => {
+    if (session?.role !== 'admin' && session?.role !== 'accountant') {
+      throw new Error('Unauthorized role');
+    }
     const year = data.month.slice(0, 4) || String(new Date().getFullYear());
     const nextSeq = 1001 + payments.length;
     const created: FeePayment = {
@@ -531,6 +536,7 @@ export default function App() {
   };
 
   const handleDeletePayment = (id: string) => {
+    if (session?.role !== 'admin' && session?.role !== 'accountant') return;
     const next = payments.filter((p) => p.id !== id);
     recordDeletedId(COLLECTIONS.payments, id);
     setPayments(next);
@@ -540,6 +546,7 @@ export default function App() {
   };
 
   const handleAddNotice = (data: Omit<Notice, 'id'>) => {
+    if (session?.role !== 'admin') return;
     const created: Notice = {
       ...data,
       id: createDocId('nt'),
@@ -552,6 +559,7 @@ export default function App() {
   };
 
   const handleUpdateNotice = (updated: Notice) => {
+    if (session?.role !== 'admin') return;
     const next = notices.map((n) => (n.id === updated.id ? updated : n));
     setNotices(next);
     saveNotices(next);
@@ -560,6 +568,7 @@ export default function App() {
   };
 
   const handleDeleteNotice = (id: string) => {
+    if (session?.role !== 'admin') return;
     const next = notices.filter((n) => n.id !== id);
     recordDeletedId(COLLECTIONS.notices, id);
     setNotices(next);
@@ -569,6 +578,7 @@ export default function App() {
   };
 
   const handleSaveProfile = (nextProfile: MadrasahProfile) => {
+    if (session?.role !== 'admin') return;
     setProfile(nextProfile);
     saveProfile(nextProfile);
     markWriteStarted();
@@ -576,6 +586,9 @@ export default function App() {
   };
 
   const handleAddExam = (data: Omit<Exam, 'id'>): Exam => {
+    if (session?.role !== 'admin') {
+      throw new Error('Unauthorized role');
+    }
     const created: Exam = {
       ...data,
       id: createDocId('ex'),
@@ -588,7 +601,17 @@ export default function App() {
     return created;
   };
 
+  const handleUpdateExam = (updated: Exam) => {
+    if (session?.role !== 'admin') return;
+    const next = exams.map((e) => (e.id === updated.id ? updated : e));
+    setExams(next);
+    saveExams(next);
+    markWriteStarted();
+    void cloudSaveExam(updated, cloudWriteCallbacks);
+  };
+
   const handleDeleteExam = (id: string) => {
+    if (session?.role !== 'admin') return;
     const nextExams = exams.filter((e) => e.id !== id);
     const nextMarks = { ...examMarks };
     delete nextMarks[id];
@@ -607,6 +630,7 @@ export default function App() {
     studentId: string,
     marks: Record<string, number>,
   ) => {
+    if (session?.role !== 'admin' && session?.role !== 'teacher') return;
     const updatedExamMarks = {
       ...(examMarks[examId] ?? {}),
       [studentId]: marks,
@@ -623,6 +647,7 @@ export default function App() {
   };
 
   const handleAddAccountEntry = (data: Omit<AccountEntry, 'id'>) => {
+    if (session?.role !== 'admin' && session?.role !== 'accountant') return;
     const created: AccountEntry = {
       ...data,
       id: createDocId('acc'),
@@ -635,6 +660,7 @@ export default function App() {
   };
 
   const handleDeleteAccountEntry = (id: string) => {
+    if (session?.role !== 'admin' && session?.role !== 'accountant') return;
     const next = accounts.filter((e) => e.id !== id);
     recordDeletedId(COLLECTIONS.accounts, id);
     setAccounts(next);
@@ -644,6 +670,7 @@ export default function App() {
   };
 
   const handleAddStaff = (data: Omit<StaffMember, 'id'>) => {
+    if (session?.role !== 'admin') return;
     const created: StaffMember = { ...data, id: createDocId('stf') };
     const next = [...staff, created];
     setStaff(next);
@@ -653,6 +680,7 @@ export default function App() {
   };
 
   const handleUpdateStaff = (updated: StaffMember) => {
+    if (session?.role !== 'admin') return;
     const next = staff.map((m) => (m.id === updated.id ? updated : m));
     setStaff(next);
     saveStaff(next);
@@ -661,6 +689,7 @@ export default function App() {
   };
 
   const handleDeleteStaff = (id: string) => {
+    if (session?.role !== 'admin') return;
     const next = staff.filter((m) => m.id !== id);
     recordDeletedId(COLLECTIONS.staff, id);
     setStaff(next);
@@ -670,6 +699,7 @@ export default function App() {
   };
 
   const handleSaveStaffAttendance = (date: string, records: Record<string, AttendanceStatus>) => {
+    if (session?.role !== 'admin') return;
     const mergedDay = {
       ...(staffAttendance[date] ?? {}),
       ...records,
@@ -685,6 +715,7 @@ export default function App() {
   };
 
   const handleAddSalaryPayment = (data: Omit<SalaryPayment, 'id'>) => {
+    if (session?.role !== 'admin') return;
     const created: SalaryPayment = { ...data, id: createDocId('sal') };
     const next = [created, ...salaryPayments];
     setSalaryPayments(next);
@@ -694,6 +725,7 @@ export default function App() {
   };
 
   const handleDeleteSalaryPayment = (id: string) => {
+    if (session?.role !== 'admin') return;
     const next = salaryPayments.filter((p) => p.id !== id);
     recordDeletedId(COLLECTIONS.salaryPayments, id);
     setSalaryPayments(next);
@@ -703,6 +735,7 @@ export default function App() {
   };
 
   const handleRestoreBackup = (data: MadrasahBackupData) => {
+    if (session?.role !== 'admin') return;
     clearAllDeletedIds();
     applyCloudSnapshot(data);
     setSyncState(navigator.onLine ? 'syncing' : 'offline');
@@ -715,6 +748,7 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
+    if (session?.role !== 'admin') return;
     clearAllDeletedIds();
     const restored = resetAllDemoData();
     setStudents(restored.students);
@@ -787,10 +821,10 @@ export default function App() {
 
   const userRole = session.role;
   const isAdmin = userRole === 'admin';
-  const canAccessAttendance = isAdmin || userRole === 'teacher';
-  const canAccessFees = isAdmin || userRole === 'accountant';
-  const canAccessAccounts = isAdmin || userRole === 'accountant';
-  const canAccessExams = isAdmin || userRole === 'teacher';
+  const canEditAttendance = isAdmin || userRole === 'teacher';
+  const canEditFees = isAdmin || userRole === 'accountant';
+  const canEditAccounts = isAdmin || userRole === 'accountant';
+  const canEditMarks = isAdmin || userRole === 'teacher';
 
   const madrasahName =
     lang === 'ar' ? profile.nameAr : lang === 'en' ? profile.nameEn : profile.nameBn;
@@ -917,15 +951,11 @@ export default function App() {
               state={syncState}
               t={t}
               variant="header"
-              onClick={
-                isAdmin
-                  ? () => {
-                      setActiveTab('menu');
-                      setMenuView('settings');
-                      window.scrollTo({ top: 0, behavior: 'instant' });
-                    }
-                  : undefined
-              }
+              onClick={() => {
+                setActiveTab('menu');
+                setMenuView('settings');
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }}
             />
             <div className="hidden lg:flex">
               <PWAInstallButton t={t} mode="inline" />
@@ -953,28 +983,30 @@ export default function App() {
           />
         )}
 
-        {canAccessAttendance && activeTab === 'attendance' && (
+        {activeTab === 'attendance' && (
           <AttendanceView
             lang={lang}
             t={t}
             students={students}
             attendance={attendance}
             onSaveDayClass={handleSaveDayAttendance}
+            readOnly={!canEditAttendance}
           />
         )}
 
-        {canAccessFees && activeTab === 'fees' && (
+        {activeTab === 'fees' && (
           <FeesView
             lang={lang}
             t={t}
             profile={profile}
             students={students}
             payments={payments}
-            initialSubTab={feesInitialSubTab}
-            preselectedStudentId={preselectedStudentId}
+            initialSubTab={!canEditFees ? 'receipts' : feesInitialSubTab}
+            preselectedStudentId={canEditFees ? preselectedStudentId : null}
             onClearPreselected={() => setPreselectedStudentId(null)}
             onAddPayment={handleAddPayment}
             onDeletePayment={handleDeletePayment}
+            readOnly={!canEditFees}
           />
         )}
 
@@ -1003,7 +1035,7 @@ export default function App() {
           />
         )}
 
-        {isAdmin && activeTab === 'menu' && menuView === 'staff' && (
+        {activeTab === 'menu' && menuView === 'staff' && (
           <StaffView
             lang={lang}
             t={t}
@@ -1018,10 +1050,11 @@ export default function App() {
             onAddSalaryPayment={handleAddSalaryPayment}
             onDeleteSalaryPayment={handleDeleteSalaryPayment}
             onBack={() => setMenuView('root')}
+            readOnly={!isAdmin}
           />
         )}
 
-        {canAccessAccounts && activeTab === 'menu' && menuView === 'accounts' && (
+        {activeTab === 'menu' && menuView === 'accounts' && (
           <AccountsView
             lang={lang}
             t={t}
@@ -1031,10 +1064,11 @@ export default function App() {
             onAddEntry={handleAddAccountEntry}
             onDeleteEntry={handleDeleteAccountEntry}
             onBack={() => setMenuView('root')}
+            readOnly={!canEditAccounts}
           />
         )}
 
-        {isAdmin && activeTab === 'menu' && menuView === 'reports' && (
+        {activeTab === 'menu' && menuView === 'reports' && (
           <ReportsView
             lang={lang}
             t={t}
@@ -1048,7 +1082,7 @@ export default function App() {
           />
         )}
 
-        {canAccessExams && activeTab === 'menu' && menuView === 'exams' && (
+        {activeTab === 'menu' && menuView === 'exams' && (
           <ExamsView
             lang={lang}
             t={t}
@@ -1057,21 +1091,23 @@ export default function App() {
             exams={exams}
             examMarks={examMarks}
             onAddExam={handleAddExam}
+            onUpdateExam={handleUpdateExam}
             onDeleteExam={handleDeleteExam}
             onSaveStudentMarks={handleSaveStudentMarks}
             onBack={() => setMenuView('root')}
-            readOnlyExams={userRole === 'teacher'}
+            readOnlyExams={!isAdmin}
+            readOnlyMarks={!canEditMarks}
           />
         )}
 
-        {isAdmin && activeTab === 'menu' && menuView === 'students' && (
+        {activeTab === 'menu' && menuView === 'students' && (
           <StudentsView
             lang={lang}
             t={t}
             students={students}
             payments={payments}
             defaultMonthlyFee={profile.defaultMonthlyFee}
-            initialOpenAdd={studentsOpenAdd}
+            initialOpenAdd={isAdmin && studentsOpenAdd}
             initialClassFilter={studentsClassFilter}
             onAddStudent={handleAddStudent}
             onUpdateStudent={handleUpdateStudent}
@@ -1081,10 +1117,12 @@ export default function App() {
               setStudentsOpenAdd(false);
               setMenuView('root');
             }}
+            readOnly={!isAdmin}
+            canCollectFee={canEditFees}
           />
         )}
 
-        {isAdmin && activeTab === 'menu' && menuView === 'notices' && (
+        {activeTab === 'menu' && menuView === 'notices' && (
           <NoticesView
             lang={lang}
             t={t}
@@ -1095,10 +1133,11 @@ export default function App() {
             onUpdateNotice={handleUpdateNotice}
             onDeleteNotice={handleDeleteNotice}
             onBack={() => setMenuView('root')}
+            readOnly={!isAdmin}
           />
         )}
 
-        {isAdmin && activeTab === 'menu' && menuView === 'settings' && (
+        {activeTab === 'menu' && (menuView === 'settings' || menuView === 'backup') && (
           <SettingsView
             lang={lang}
             t={t}
@@ -1129,6 +1168,8 @@ export default function App() {
             onRestoreBackup={handleRestoreBackup}
             onLockApp={handleLockApp}
             onBack={() => setMenuView('root')}
+            focusSection={menuView === 'backup' ? 'backup' : undefined}
+            readOnly={!isAdmin}
           />
         )}
       </main>

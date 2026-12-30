@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  Pencil,
   Plus,
   Printer,
   Save,
@@ -23,6 +24,7 @@ import {
   type StudentExamSummary,
 } from '../utils/grading';
 import { MarksheetModal } from './MarksheetModal';
+import { ReadOnlyBanner } from './ReadOnlyBanner';
 
 interface ExamsViewProps {
   lang: Language;
@@ -32,11 +34,90 @@ interface ExamsViewProps {
   exams: Exam[];
   examMarks: ExamMarksMap;
   onAddExam: (exam: Omit<Exam, 'id'>) => Exam;
+  onUpdateExam: (exam: Exam) => void;
   onDeleteExam: (id: string) => void;
   onSaveStudentMarks: (examId: string, studentId: string, marks: Record<string, number>) => void;
   onBack: () => void;
   readOnlyExams?: boolean;
+  readOnlyMarks?: boolean;
 }
+
+const SUBJECT_UI: Record<
+  Language,
+  {
+    addManualBtn: string;
+    manageBtn: string;
+    addModalTitle: string;
+    manageModalTitle: string;
+    namePlaceholder: string;
+    fullMarksLabel: string;
+    passMarksLabel: string;
+    addConfirmBtn: string;
+    saveChangesBtn: string;
+    nameRequiredError: string;
+    addedNotice: string;
+    updatedNotice: string;
+    minOneSubjectHint: string;
+    maxSubjectsError: string;
+    removeConfirmHint: string;
+    confirmRemoveBtn: string;
+  }
+> = {
+  bn: {
+    addManualBtn: 'নতুন বিষয় যোগ করুন',
+    manageBtn: 'বিষয় সম্পাদনা',
+    addModalTitle: 'নতুন বিষয় যোগ করুন',
+    manageModalTitle: 'বিষয়সমূহ সম্পাদনা করুন',
+    namePlaceholder: 'যেমন: আরবি / সাধারণ জ্ঞান / হাতের লেখা',
+    fullMarksLabel: 'পূর্ণমান',
+    passMarksLabel: 'পাস নম্বর',
+    addConfirmBtn: 'বিষয় যোগ করুন',
+    saveChangesBtn: 'পরিবর্তন সংরক্ষণ করুন',
+    nameRequiredError: 'অনুগ্রহ করে বিষয়ের নাম লিখুন।',
+    addedNotice: 'নতুন বিষয় যুক্ত হয়েছে।',
+    updatedNotice: 'বিষয় তালিকা হালনাগাদ হয়েছে।',
+    minOneSubjectHint: 'কমপক্ষে একটি বিষয় থাকতে হবে।',
+    maxSubjectsError: 'একটি পরীক্ষায় সর্বোচ্চ ৪০টি বিষয় যোগ করা যাবে।',
+    removeConfirmHint: 'এই বিষয়টি তালিকা থেকে মুছে ফেলবেন?',
+    confirmRemoveBtn: 'মুছুন',
+  },
+  ar: {
+    addManualBtn: 'إضافة مادة جديدة',
+    manageBtn: 'تعديل المواد',
+    addModalTitle: 'إضافة مادة جديدة',
+    manageModalTitle: 'تعديل مواد الاختبار',
+    namePlaceholder: 'مثال: الخط العربي / الفقه / السيرة',
+    fullMarksLabel: 'الدرجة الكاملة',
+    passMarksLabel: 'درجة النجاح',
+    addConfirmBtn: 'إضافة المادة',
+    saveChangesBtn: 'حفظ التغييرات',
+    nameRequiredError: 'يرجى إدخال اسم المادة.',
+    addedNotice: 'تمت إضافة المادة الجديدة.',
+    updatedNotice: 'تم تحديث قائمة المواد.',
+    minOneSubjectHint: 'يجب أن تبقى مادة واحدة على الأقل.',
+    maxSubjectsError: 'يمكن إضافة 40 مادة كحد أقصى لكل اختبار.',
+    removeConfirmHint: 'هل تريد حذف هذه المادة من القائمة؟',
+    confirmRemoveBtn: 'حذف',
+  },
+  en: {
+    addManualBtn: 'Add Subject',
+    manageBtn: 'Edit Subjects',
+    addModalTitle: 'Add New Subject',
+    manageModalTitle: 'Edit Exam Subjects',
+    namePlaceholder: 'e.g., Arabic / General Knowledge / Handwriting',
+    fullMarksLabel: 'Full Marks',
+    passMarksLabel: 'Pass Marks',
+    addConfirmBtn: 'Add Subject',
+    saveChangesBtn: 'Save Changes',
+    nameRequiredError: 'Please enter a subject name.',
+    addedNotice: 'New subject added.',
+    updatedNotice: 'Subject list updated.',
+    minOneSubjectHint: 'At least one subject is required.',
+    maxSubjectsError: 'A maximum of 40 subjects can be added per exam.',
+    removeConfirmHint: 'Remove this subject from the exam?',
+    confirmRemoveBtn: 'Remove',
+  },
+};
 
 const DEFAULT_SUBJECTS = (lang: Language): Array<{ id: string; name: string; fullMarks: string; passMarks: string }> => {
   if (lang === 'ar') {
@@ -77,16 +158,35 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   exams,
   examMarks,
   onAddExam,
+  onUpdateExam,
   onDeleteExam,
   onSaveStudentMarks,
   onBack,
   readOnlyExams = false,
+  readOnlyMarks = false,
 }) => {
+  const sui = SUBJECT_UI[lang];
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<'marks' | 'results'>('results');
   const [activeStudentId, setActiveStudentId] = useState<string>('');
   const [draftMarks, setDraftMarks] = useState<Record<string, string>>({});
   const [savedToast, setSavedToast] = useState(false);
+  const [subjectNotice, setSubjectNotice] = useState<string | null>(null);
+  const prevExamStudentMarksKeyRef = useRef<string>('');
+
+  // Manual subject add / manage modal state (inside Marks Entry)
+  const [showAddSubjectModal, setShowAddSubjectModal] = useState(false);
+  const [newSubName, setNewSubName] = useState('');
+  const [newSubFull, setNewSubFull] = useState('100');
+  const [newSubPass, setNewSubPass] = useState('33');
+  const [newSubError, setNewSubError] = useState('');
+
+  const [showManageSubjectsModal, setShowManageSubjectsModal] = useState(false);
+  const [editSubjectsDraft, setEditSubjectsDraft] = useState<
+    Array<{ id: string; name: string; fullMarks: string; passMarks: string }>
+  >([]);
+  const [manageError, setManageError] = useState('');
+  const [pendingRemoveSubId, setPendingRemoveSubId] = useState<string | null>(null);
 
   // Create exam modal state
   const [showCreate, setShowCreate] = useState(false);
@@ -150,20 +250,131 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     }
   }, [selectedExam, classStudents, activeStudentId]);
 
-  // Load saved marks into draft when switching student or exam
+  // Load saved marks into draft when switching student/exam; preserve unsaved typed marks when only subjects change
   useEffect(() => {
     if (!selectedExam || !activeStudentId) {
+      prevExamStudentMarksKeyRef.current = '';
       setDraftMarks({});
       return;
     }
     const existing = examMarks[selectedExam.id]?.[activeStudentId] ?? {};
-    const nextDraft: Record<string, string> = {};
-    for (const sub of selectedExam.subjects) {
-      nextDraft[sub.id] = typeof existing[sub.id] === 'number' ? String(existing[sub.id]) : '';
+    const marksSignature = JSON.stringify(existing);
+    const key = `${selectedExam.id}::${activeStudentId}::${marksSignature}`;
+
+    if (prevExamStudentMarksKeyRef.current !== key) {
+      prevExamStudentMarksKeyRef.current = key;
+      const nextDraft: Record<string, string> = {};
+      for (const sub of selectedExam.subjects) {
+        nextDraft[sub.id] = typeof existing[sub.id] === 'number' ? String(existing[sub.id]) : '';
+      }
+      setDraftMarks(nextDraft);
+      setSavedToast(false);
+    } else {
+      setDraftMarks((prev) => {
+        const merged: Record<string, string> = {};
+        for (const sub of selectedExam.subjects) {
+          merged[sub.id] =
+            sub.id in prev
+              ? prev[sub.id]
+              : typeof existing[sub.id] === 'number'
+                ? String(existing[sub.id])
+                : '';
+        }
+        return merged;
+      });
     }
-    setDraftMarks(nextDraft);
-    setSavedToast(false);
   }, [selectedExam, activeStudentId, examMarks]);
+
+  const showSubjectToast = (msg: string) => {
+    setSubjectNotice(msg);
+    window.setTimeout(() => setSubjectNotice(null), 3000);
+  };
+
+  const openAddSubjectModal = () => {
+    if (readOnlyExams) return;
+    setNewSubName('');
+    setNewSubFull('100');
+    setNewSubPass('33');
+    setNewSubError('');
+    setShowAddSubjectModal(true);
+  };
+
+  const handleConfirmAddManualSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnlyExams || !selectedExam) return;
+    const trimmed = newSubName.trim();
+    if (!trimmed) {
+      setNewSubError(sui.nameRequiredError);
+      return;
+    }
+    if (selectedExam.subjects.length >= 40) {
+      setNewSubError(sui.maxSubjectsError);
+      return;
+    }
+    const full = Math.max(1, Number(newSubFull) || 100);
+    const pass = Math.max(0, Math.min(Number(newSubPass) || 0, full));
+    const newSubject: ExamSubject = {
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      fullMarks: full,
+      passMarks: pass,
+    };
+    onUpdateExam({
+      ...selectedExam,
+      subjects: [...selectedExam.subjects, newSubject],
+    });
+    setDraftMarks((prev) => ({ ...prev, [newSubject.id]: '' }));
+    setShowAddSubjectModal(false);
+    showSubjectToast(sui.addedNotice);
+  };
+
+  const openManageSubjectsModal = () => {
+    if (readOnlyExams || !selectedExam) return;
+    setEditSubjectsDraft(
+      selectedExam.subjects.map((sub) => ({
+        id: sub.id,
+        name: sub.name,
+        fullMarks: String(sub.fullMarks),
+        passMarks: String(sub.passMarks),
+      })),
+    );
+    setManageError('');
+    setPendingRemoveSubId(null);
+    setShowManageSubjectsModal(true);
+  };
+
+  const handleSaveManagedSubjects = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnlyExams || !selectedExam) return;
+    const cleaned: ExamSubject[] = editSubjectsDraft
+      .map((item) => {
+        const full = Math.max(1, Number(item.fullMarks) || 100);
+        const pass = Math.max(0, Math.min(Number(item.passMarks) || 0, full));
+        return {
+          id: item.id,
+          name: item.name.trim(),
+          fullMarks: full,
+          passMarks: pass,
+        };
+      })
+      .filter((item) => item.name.length > 0);
+
+    if (cleaned.length === 0) {
+      setManageError(sui.minOneSubjectHint);
+      return;
+    }
+    if (cleaned.length > 40) {
+      setManageError(sui.maxSubjectsError);
+      return;
+    }
+    onUpdateExam({
+      ...selectedExam,
+      subjects: cleaned,
+    });
+    setShowManageSubjectsModal(false);
+    setPendingRemoveSubId(null);
+    showSubjectToast(sui.updatedNotice);
+  };
 
   const openCreateModal = () => {
     setTitle('');
@@ -189,6 +400,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
   const handleCreateExam = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnlyExams) return;
     const cleanSubjects: ExamSubject[] = subjectsDraft
       .map((s, idx) => ({
         id: `sub-${Date.now()}-${idx}`,
@@ -217,7 +429,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
   const handleSaveMarks = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedExam || !activeStudentId) return;
+    if (readOnlyMarks || !selectedExam || !activeStudentId) return;
     const numeric: Record<string, number> = {};
     for (const sub of selectedExam.subjects) {
       const raw = (draftMarks[sub.id] ?? '').trim();
@@ -297,10 +509,14 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           )}
         </div>
 
-        {readOnlyExams && (
-          <div className="rounded-xl border border-[#DCEAE7] bg-[#EBF5F2] px-3.5 py-2.5 text-xs font-medium text-[#0F5C5C]">
-            {t.auth.restrictedTeacherNotice}
-          </div>
+        {readOnlyMarks ? (
+          <ReadOnlyBanner lang={lang} />
+        ) : (
+          readOnlyExams && (
+            <div className="rounded-xl border border-[#DCEAE7] bg-[#EBF5F2] px-3.5 py-2.5 text-xs font-medium text-[#0F5C5C]">
+              {t.auth.restrictedTeacherNotice}
+            </div>
+          )
         )}
 
         {sortedExams.length === 0 ? (
@@ -578,7 +794,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
         )}
 
         {/* Delete Exam Confirm */}
-        {deletingExamId && (
+        {!readOnlyExams && deletingExamId && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             onClick={() => setDeletingExamId(null)}
@@ -643,6 +859,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </p>
         </div>
       </div>
+
+      {readOnlyMarks && <ReadOnlyBanner lang={lang} />}
 
       {/* Summary Stats */}
       <div className="grid grid-cols-4 gap-2">
@@ -819,19 +1037,48 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                       type="number"
                       min="0"
                       max={sub.fullMarks}
+                      disabled={readOnlyMarks}
                       value={draftMarks[sub.id] ?? ''}
                       onChange={(e) => {
+                        if (readOnlyMarks) return;
                         setDraftMarks((prev) => ({ ...prev, [sub.id]: e.target.value }));
                         setSavedToast(false);
                       }}
                       placeholder={t.exams.obtainedPlaceholder}
-                      className="min-h-[46px] w-20 rounded-xl border border-[#CEE0DC] bg-[#F7FBFA] px-2.5 text-center text-base font-bold text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                      className="min-h-[46px] w-20 rounded-xl border border-[#CEE0DC] bg-[#F7FBFA] px-2.5 text-center text-base font-bold text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
                     />
                   </div>
                 </div>
               );
             })}
+            {!readOnlyExams && (
+              <div className="flex flex-wrap items-center gap-2 bg-[#F7FBFA] p-3">
+                <button
+                  type="button"
+                  onClick={openAddSubjectModal}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#0F5C5C]/45 bg-white px-3 text-xs font-semibold text-[#0F5C5C] transition-colors hover:bg-[#E6F4F1] whitespace-nowrap"
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span>{sui.addManualBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openManageSubjectsModal}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3.5 text-xs font-semibold text-[#315050] transition-colors hover:bg-[#DAEBE6] whitespace-nowrap"
+                >
+                  <Pencil className="h-3.5 w-3.5 shrink-0" />
+                  <span>{sui.manageBtn}</span>
+                </button>
+              </div>
+            )}
           </div>
+
+          {subjectNotice && (
+            <div className="flex items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-4 py-2.5 text-xs font-semibold text-[#0F5C5C]" role="status">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{subjectNotice}</span>
+            </div>
+          )}
 
           {savedToast && (
             <div className="flex items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-4 py-3 text-sm font-semibold text-[#0F5C5C]" role="status">
@@ -841,30 +1088,34 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           )}
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="submit"
-              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white hover:bg-[#0A4343]"
-            >
-              <Save className="h-4.5 w-4.5" />
-              <span>{t.exams.saveMarks}</span>
-            </button>
+            {!readOnlyMarks && (
+              <button
+                type="submit"
+                className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-sm font-semibold text-white hover:bg-[#0A4343]"
+              >
+                <Save className="h-4.5 w-4.5" />
+                <span>{t.exams.saveMarks}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                // Ensure latest draft is saved before printing
-                const numeric: Record<string, number> = {};
-                for (const sub of selectedExam.subjects) {
-                  const raw = (draftMarks[sub.id] ?? '').trim();
-                  if (raw !== '' && !Number.isNaN(Number(raw))) {
-                    numeric[sub.id] = Math.min(Math.max(0, Number(raw)), sub.fullMarks);
+                if (!readOnlyMarks) {
+                  // Ensure latest draft is saved before printing
+                  const numeric: Record<string, number> = {};
+                  for (const sub of selectedExam.subjects) {
+                    const raw = (draftMarks[sub.id] ?? '').trim();
+                    if (raw !== '' && !Number.isNaN(Number(raw))) {
+                      numeric[sub.id] = Math.min(Math.max(0, Number(raw)), sub.fullMarks);
+                    }
                   }
-                }
-                if (Object.keys(numeric).length > 0) {
-                  onSaveStudentMarks(selectedExam.id, activeStudentId, numeric);
+                  if (Object.keys(numeric).length > 0) {
+                    onSaveStudentMarks(selectedExam.id, activeStudentId, numeric);
+                  }
                 }
                 setMarksheetStudentId(activeStudentId);
               }}
-              className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-5 text-sm font-semibold text-[#0F5C5C] hover:bg-[#D2EAE4] whitespace-nowrap"
+              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#E6F4F1] px-5 text-sm font-semibold text-[#0F5C5C] hover:bg-[#D2EAE4] whitespace-nowrap"
             >
               <Printer className="h-4.5 w-4.5" />
               <span>{t.exams.printMarksheet}</span>
@@ -961,6 +1212,266 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           lang={lang}
           onClose={() => setMarksheetStudentId(null)}
         />
+      )}
+
+      {/* Add Manual Subject Modal */}
+      {!readOnlyExams && showAddSubjectModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          onClick={() => setShowAddSubjectModal(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="animate-sheet-up w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D7E5E2] sm:hidden" />
+            <div className="flex items-center justify-between gap-3 border-b border-[#EBF3F1] pb-3">
+              <h3 className="text-base font-bold text-[#102A2A]">{sui.addModalTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddSubjectModal(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#4D6A6A] hover:bg-[#EBF5F2]"
+                aria-label={t.close}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmAddManualSubject} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#315050]">
+                  {t.exams.subjectName} *
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newSubName}
+                  onChange={(e) => {
+                    setNewSubName(e.target.value);
+                    setNewSubError('');
+                  }}
+                  placeholder={sui.namePlaceholder}
+                  className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#315050]">
+                    {sui.fullMarksLabel}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={newSubFull}
+                    onChange={(e) => setNewSubFull(e.target.value)}
+                    className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3 text-center text-sm font-semibold text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#315050]">
+                    {sui.passMarksLabel}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={newSubPass}
+                    onChange={(e) => setNewSubPass(e.target.value)}
+                    className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3 text-center text-sm font-semibold text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {newSubError && (
+                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {newSubError}
+                </p>
+              )}
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAddSubjectModal(false)}
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#EBF5F2] text-sm font-semibold text-[#102A2A]"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343]"
+                >
+                  {sui.addConfirmBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage / Edit Existing Subjects Modal */}
+      {!readOnlyExams && showManageSubjectsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          onClick={() => setShowManageSubjectsModal(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="animate-sheet-up max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D7E5E2] sm:hidden" />
+            <div className="flex items-center justify-between gap-3 border-b border-[#EBF3F1] pb-3">
+              <h3 className="text-base font-bold text-[#102A2A]">{sui.manageModalTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setShowManageSubjectsModal(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#4D6A6A] hover:bg-[#EBF5F2]"
+                aria-label={t.close}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveManagedSubjects} className="mt-4 space-y-3">
+              <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-semibold text-[#4D6A6A]">
+                <span className="col-span-6">{t.exams.subjectName}</span>
+                <span className="col-span-2 text-center">{sui.fullMarksLabel}</span>
+                <span className="col-span-3 text-center">{sui.passMarksLabel}</span>
+                <span className="col-span-1" />
+              </div>
+
+              <div className="space-y-2">
+                {editSubjectsDraft.map((item, idx) => (
+                  <div key={item.id} className="space-y-1.5">
+                    <div className="grid grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          setEditSubjectsDraft((prev) =>
+                            prev.map((row) =>
+                              row.id === item.id ? { ...row, name: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        placeholder={`${t.exams.subjectName} ${idx + 1}`}
+                        className="col-span-6 min-h-[42px] rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3 text-xs sm:text-sm text-[#102A2A] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.fullMarks}
+                        onChange={(e) =>
+                          setEditSubjectsDraft((prev) =>
+                            prev.map((row) =>
+                              row.id === item.id ? { ...row, fullMarks: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="col-span-2 min-h-[42px] rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-1.5 text-center text-xs tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        value={item.passMarks}
+                        onChange={(e) =>
+                          setEditSubjectsDraft((prev) =>
+                            prev.map((row) =>
+                              row.id === item.id ? { ...row, passMarks: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="col-span-3 min-h-[42px] rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-1.5 text-center text-xs tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={editSubjectsDraft.length <= 1}
+                        onClick={() => setPendingRemoveSubId(item.id)}
+                        className="col-span-1 flex h-9 w-full items-center justify-center rounded-lg text-[#648282] hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                        aria-label={t.delete}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {pendingRemoveSubId === item.id && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+                        <span>{sui.removeConfirmHint}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPendingRemoveSubId(null)}
+                            className="rounded-lg bg-white px-2.5 py-1 font-semibold text-[#315050]"
+                          >
+                            {t.cancel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditSubjectsDraft((prev) => prev.filter((r) => r.id !== item.id));
+                              setPendingRemoveSubId(null);
+                            }}
+                            className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white"
+                          >
+                            {sui.confirmRemoveBtn}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (editSubjectsDraft.length >= 40) {
+                    setManageError(sui.maxSubjectsError);
+                    return;
+                  }
+                  setEditSubjectsDraft((prev) => [
+                    ...prev,
+                    {
+                      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      name: '',
+                      fullMarks: '100',
+                      passMarks: '33',
+                    },
+                  ]);
+                }}
+                className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#0F5C5C]/45 bg-[#F7FBFA] text-xs font-semibold text-[#0F5C5C] hover:bg-[#E6F4F1]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{sui.addManualBtn}</span>
+              </button>
+
+              {manageError && (
+                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {manageError}
+                </p>
+              )}
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowManageSubjectsModal(false)}
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#EBF5F2] text-sm font-semibold text-[#102A2A]"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343]"
+                >
+                  {sui.saveChangesBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
