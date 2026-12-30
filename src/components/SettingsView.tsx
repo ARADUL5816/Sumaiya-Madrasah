@@ -13,6 +13,7 @@ import { firebaseConfig, isOfflinePersistenceEnabled } from '../firebase';
 import type { SyncErrorKind, SyncState, UpsertBatchSummary } from '../utils/cloudSync';
 import { SyncStatusBadge } from './SyncStatusBadge';
 import { DeveloperCredit } from './DeveloperCredit';
+import { GoogleDriveBackupCard } from './GoogleDriveBackupCard';
 
 interface SettingsViewProps {
   lang: Language;
@@ -420,6 +421,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>{backupMessage.text}</span>
           </div>
         )}
+
+        <GoogleDriveBackupCard
+          lang={lang}
+          t={t}
+          backupData={backupData}
+          onRestoreBackup={onRestoreBackup}
+        />
       </section>
 
       {/* Madrasah Profile Form */}
