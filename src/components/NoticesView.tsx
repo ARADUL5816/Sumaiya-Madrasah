@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Plus, Trash2, Pencil, X, ArrowLeft, Users, Printer } from 'lucide-react';
+import { Bell, Plus, Trash2, Pencil, X, ArrowLeft, Users, Printer, PhoneCall } from 'lucide-react';
 import type {
   Language,
   MadrasahProfile,
@@ -8,9 +8,10 @@ import type {
   NoticePriority,
   Student,
 } from '../types';
-import { formatDate, toLocaleDigits, type TranslationDict } from '../i18n';
+import { formatDate, type TranslationDict } from '../i18n';
 import { getTodayISO } from '../data/seed';
 import { SendMessageModal } from './SendMessageModal';
+import { VoiceNoticeModal } from './VoiceNoticeModal';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
@@ -69,6 +70,8 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
   // Send message modal state
   const [messageModalOpen, setMessageModalOpen] = useState(false);
   const [messageInitialNotice, setMessageInitialNotice] = useState<Notice | null>(null);
+  const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const [voiceInitialNotice, setVoiceInitialNotice] = useState<Notice | null>(null);
   const [printingNotice, setPrintingNotice] = useState<Notice | null>(null);
 
   const madrasahName = lang === 'ar' ? profile.nameAr : lang === 'en' ? profile.nameEn : profile.nameBn;
@@ -110,6 +113,12 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
     if (readOnly) return;
     setMessageInitialNotice(notice);
     setMessageModalOpen(true);
+  };
+
+  const openVoiceModal = (notice: Notice | null = null) => {
+    if (readOnly) return;
+    setVoiceInitialNotice(notice);
+    setVoiceModalOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -174,6 +183,14 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
 
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openVoiceModal(null)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#FDF2EC] px-3.5 text-xs font-semibold text-[#B45309] hover:bg-[#FCE6DA] whitespace-nowrap shrink-0"
+            >
+              <PhoneCall className="h-4 w-4" />
+              <span>{lang === 'bn' ? 'ভয়েস কল' : lang === 'ar' ? 'إشعار صوتي' : 'Voice Call'}</span>
+            </button>
             <button
               type="button"
               onClick={() => openMessageModal(null)}
@@ -263,14 +280,26 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
                 {/* Card Actions */}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EEF5F3] pt-3">
                   {!readOnly ? (
-                    <button
-                      type="button"
-                      onClick={() => openMessageModal(notice)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#DCECE8]"
-                    >
-                      <Users className="h-3.5 w-3.5" />
-                      <span>{lang === 'bn' ? 'সবাইকে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Send to All'}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openMessageModal(notice)}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#EBF5F2] px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#DCECE8]"
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        <span>{lang === 'bn' ? 'সবাইকে পাঠান' : lang === 'ar' ? 'إرسال للجميع' : 'Send to All'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openVoiceModal(notice)}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#FDF2EC] px-2.5 text-xs font-semibold text-[#B45309] hover:bg-[#FCE6DA]"
+                        title={lang === 'bn' ? 'ভয়েস নোটিশ ও কল' : lang === 'ar' ? 'إشعار صوتي واتصال' : 'Voice Notice & Call'}
+                        aria-label={lang === 'bn' ? 'ভয়েস নোটিশ ও কল' : lang === 'ar' ? 'إشعار صوتي واتصال' : 'Voice Notice & Call'}
+                      >
+                        <PhoneCall className="h-3.5 w-3.5" />
+                        <span>{lang === 'bn' ? 'কল' : lang === 'ar' ? 'اتصال' : 'Call'}</span>
+                      </button>
+                    </div>
                   ) : (
                     <span />
                   )}
@@ -483,6 +512,19 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
           notices={notices}
           initialNotice={messageInitialNotice}
           onClose={() => setMessageModalOpen(false)}
+        />
+      )}
+
+      {/* Voice Notice Recorder & Quick Call Modal */}
+      {!readOnly && voiceModalOpen && (
+        <VoiceNoticeModal
+          lang={lang}
+          t={t}
+          profile={profile}
+          students={students}
+          notices={notices}
+          initialNotice={voiceInitialNotice}
+          onClose={() => setVoiceModalOpen(false)}
         />
       )}
 
