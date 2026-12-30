@@ -5,6 +5,7 @@ import {
   Download,
   MessageCircle,
   MessageSquare,
+  PhoneCall,
   Send,
   Share2,
   User,
@@ -33,6 +34,7 @@ interface SendMessageModalProps {
   notices: Notice[];
   initialNotice?: Notice | null;
   initialMode?: SendMode;
+  onOpenVoiceNotice?: (notice: Notice | null) => void;
   onClose: () => void;
 }
 
@@ -295,6 +297,7 @@ export const SendMessageModal: React.FC<SendMessageModalProps> = ({
   notices,
   initialNotice = null,
   initialMode = 'broadcast',
+  onOpenVoiceNotice,
   onClose,
 }) => {
   const b = BROADCAST_UI[lang];
@@ -850,6 +853,26 @@ export const SendMessageModal: React.FC<SendMessageModalProps> = ({
                   {b.groupSmsBtn} ({toLocaleDigits(selectedContacts.length, lang)})
                 </span>
               </a>
+
+              {onOpenVoiceNotice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenVoiceNotice(selectedNotice);
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#E8C5B0] bg-[#FDF2EC] px-4 text-sm font-bold text-[#B45309] transition-colors hover:bg-[#FCE6DA]"
+                >
+                  <PhoneCall className="h-4.5 w-4.5 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'إنشاء / تسجيل إشعار صوتي واتصال'
+                      : lang === 'en'
+                        ? 'Voice Notice (AI / Record) & Call'
+                        : 'ভয়েস নোটিশ (তৈরি / রেকর্ড) ও কল'}
+                  </span>
+                </button>
+              )}
 
               {/* Secondary 1-Click Share, Copy Message, Copy Numbers, Export VCF */}
               <div className="grid grid-cols-2 gap-2">

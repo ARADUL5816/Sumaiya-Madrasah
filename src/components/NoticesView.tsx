@@ -511,6 +511,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
           students={students}
           notices={notices}
           initialNotice={messageInitialNotice}
+          onOpenVoiceNotice={(n) => openVoiceModal(n)}
           onClose={() => setMessageModalOpen(false)}
         />
       )}
