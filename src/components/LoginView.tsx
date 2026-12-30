@@ -4,7 +4,6 @@ import {
   EyeOff,
   Lock,
   User,
-  KeyRound,
   ArrowRight,
   ShieldCheck,
   Wallet,
@@ -58,7 +57,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
     { id: 'teacher', label: t.auth.roleTeacher, desc: t.auth.roleTeacherDesc, icon: BookOpen },
   ];
 
-  const activeCred = credentials[selectedRole];
   const activeRoleInfo = roles.find((r) => r.id === selectedRole) ?? roles[0];
 
   const handleSelectRole = (role: UserRole) => {
@@ -77,12 +75,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
     } else {
       setError(t.loginError);
     }
-  };
-
-  const handleFillDemo = () => {
-    setUsername(activeCred.username);
-    setPassword(activeCred.password);
-    setError('');
   };
 
   return (
@@ -186,7 +178,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder={activeCred.username}
+                    placeholder={credentials[selectedRole].username}
                     className="min-h-[48px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] ps-10 pe-4 text-base text-[#102A2A] placeholder:text-[#7B9898] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
                     required
                   />
@@ -247,30 +239,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <ArrowRight className={`h-4 w-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
               </button>
             </form>
-
-            {/* Demo Credentials Hint (updates dynamically for selected role) */}
-            <div className="surface-subtle mt-6 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#0F5C5C]" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0F5C5C]">
-                      {t.loginHintTitle} · {activeRoleInfo.label}
-                    </p>
-                    <p dir="ltr" className="mt-0.5 inline-block text-sm font-semibold text-[#102A2A] tabular-nums">
-                      {activeCred.username} / {activeCred.password}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleFillDemo}
-                  className="min-h-[36px] shrink-0 rounded-lg border border-[#C6DFD9] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F5C5C] hover:bg-[#E6F4F1] whitespace-nowrap"
-                >
-                  {t.fillDemo}
-                </button>
-              </div>
-            </div>
           </div>
 
           <div className="mt-4 flex justify-center">
