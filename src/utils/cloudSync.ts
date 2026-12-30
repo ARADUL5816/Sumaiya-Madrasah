@@ -20,6 +20,7 @@ import type {
   Exam,
   ExamMarksMap,
   FeePayment,
+  HashedCredentialsMap,
   MadrasahProfile,
   Notice,
   SalaryPayment,
@@ -34,6 +35,7 @@ import type {
 } from '../types';
 import { getTodayISO, INITIAL_PROFILE } from '../data/seed';
 import { loadDeletedIds, type MadrasahBackupData } from './storage';
+import { normalizeHashedCredentials } from './passwordHash';
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'error';
 
@@ -479,6 +481,7 @@ function buildWriteItemsFromBackup(data: MadrasahBackupData): BatchWriteItem[] {
 export interface PullCloudResult {
   mode: 'pulled' | 'seeded' | 'merged' | 'offline';
   data?: MadrasahBackupData;
+  authCredentials?: Partial<HashedCredentialsMap>;
   fromCache: boolean;
   errorKind: SyncErrorKind;
   upsertedCount?: number;
@@ -609,6 +612,7 @@ export async function syncFromCloud(
       accountsSnap,
       noticesSnap,
       profileSnap,
+      authSnap,
     ] = await Promise.all([
       getDoc(metaRef),
       getDocsPreferServer(collection(db, COLLECTIONS.students)),
@@ -622,7 +626,14 @@ export async function syncFromCloud(
       getDocsPreferServer(collection(db, COLLECTIONS.accounts)),
       getDocsPreferServer(collection(db, COLLECTIONS.notices)),
       getDoc(doc(db, COLLECTIONS.settings, 'profile')),
+      getDoc(doc(db, COLLECTIONS.settings, 'auth')).catch((err) => {
+        console.warn('[Firestore Sync] Unable to read settings/auth (update Firestore rules if needed):', err);
+        return null;
+      }),
     ]);
+
+    const authCredentials =
+      authSnap && authSnap.exists() ? normalizeHashedCredentials(authSnap.data()) ?? undefined : undefined;
 
     const anyCloudDocs =
       metaSnap.exists() ||
@@ -651,6 +662,7 @@ export async function syncFromCloud(
       return {
         mode: 'seeded',
         data: localFallbackData,
+        authCredentials,
         fromCache: false,
         errorKind: summary.errorKind,
         upsertedCount: summary.upserted,
@@ -792,6 +804,7 @@ export async function syncFromCloud(
         staffAttendance: mStaffAttendance.merged,
         salaryPayments: mSalary.merged,
       },
+      authCredentials,
       fromCache,
       errorKind: summary.errorKind,
       upsertedCount: summary.upserted,
@@ -818,6 +831,7 @@ export interface LiveSyncCallbacks {
   onAccounts: (items: AccountEntry[]) => void;
   onNotices: (items: Notice[]) => void;
   onProfile: (profile: MadrasahProfile) => void;
+  onAuthCredentials?: (creds: Partial<HashedCredentialsMap>) => void;
   onMetaChange: (meta: { hasPendingWrites: boolean; fromCache: boolean }) => void;
   onError: (kind: SyncErrorKind) => void;
 }
@@ -1015,6 +1029,25 @@ export function subscribeToCloudData(
     ),
   );
 
+  // Real-time listener for salted PBKDF2-SHA256 hashed credentials (never plaintext passwords).
+  // Errors here are logged softly so older Firestore rules without settings/auth don't break data sync.
+  unsubs.push(
+    onSnapshot(
+      doc(db, COLLECTIONS.settings, 'auth'),
+      opts,
+      (snap) => {
+        if (snap.metadata.fromCache || !snap.exists()) return;
+        const normalized = normalizeHashedCredentials(snap.data());
+        if (normalized) {
+          callbacks.onAuthCredentials?.(normalized);
+        }
+      },
+      (err) => {
+        console.warn('[Firestore Sync] settings/auth listener paused (update Firestore rules if needed):', err);
+      },
+    ),
+  );
+
   return () => {
     for (const unsub of unsubs) {
       try {
@@ -1164,6 +1197,48 @@ export function cloudSaveProfile(profile: MadrasahProfile, cb?: ErrorCb | CloudW
   return runAtomicBatch((batch) => {
     batch.set(doc(db, COLLECTIONS.settings, 'profile'), stripUndefined(profile), { merge: true });
   }, cb);
+}
+
+// 5b. Cross-device Hashed Auth Credentials (PBKDF2-SHA256 salted hashes only — NEVER plaintext passwords)
+export async function cloudSaveAuthCredentials(
+  creds: HashedCredentialsMap,
+): Promise<{ ok: boolean; errorKind: SyncErrorKind }> {
+  if (!navigator.onLine) {
+    return { ok: false, errorKind: 'offline' };
+  }
+  const payload = {
+    admin: {
+      username: creds.admin.username,
+      salt: creds.admin.salt,
+      hash: creds.admin.hash,
+      iterations: creds.admin.iterations,
+      updatedAt: creds.admin.updatedAt,
+    },
+    accountant: {
+      username: creds.accountant.username,
+      salt: creds.accountant.salt,
+      hash: creds.accountant.hash,
+      iterations: creds.accountant.iterations,
+      updatedAt: creds.accountant.updatedAt,
+    },
+    teacher: {
+      username: creds.teacher.username,
+      salt: creds.teacher.salt,
+      hash: creds.teacher.hash,
+      iterations: creds.teacher.iterations,
+      updatedAt: creds.teacher.updatedAt,
+    },
+    updatedAt: nowIso().slice(0, 40),
+  };
+  try {
+    await setDoc(doc(db, COLLECTIONS.settings, 'auth'), payload);
+    saveLastSyncedAt(nowIso());
+    return { ok: true, errorKind: null };
+  } catch (err) {
+    const errorKind = classifySyncError(err);
+    console.warn('[Firestore Sync] Failed to save settings/auth:', err);
+    return { ok: false, errorKind };
+  }
 }
 
 // 6. Exams CRUD (deleting an exam atomically removes its marks document too)

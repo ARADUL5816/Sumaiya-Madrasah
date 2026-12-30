@@ -9,8 +9,9 @@ import {
   Wallet,
   BookOpen,
 } from 'lucide-react';
-import type { Language, MadrasahProfile, RoleCredentialsMap, UserRole } from '../types';
+import type { HashedCredentialsMap, Language, MadrasahProfile, RoleCredentialsMap, UserRole } from '../types';
 import type { TranslationDict } from '../i18n';
+import { verifyPassword } from '../utils/passwordHash';
 import { EmblemImage } from './EmblemImage';
 import { MadrasahHeaderBanner } from './MadrasahHeaderBanner';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -23,6 +24,7 @@ interface LoginViewProps {
   t: TranslationDict;
   profile: MadrasahProfile;
   credentials: RoleCredentialsMap;
+  hashedCredentials: Partial<HashedCredentialsMap>;
   onLogin: (username: string, role: UserRole) => void;
 }
 
@@ -34,6 +36,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   t,
   profile,
   credentials,
+  hashedCredentials,
   onLogin,
 }) => {
   const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
@@ -41,10 +44,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
   const madrasahName =
     lang === 'ar' ? profile.nameAr : lang === 'en' ? profile.nameEn : profile.nameBn;
+
+  const expectedUsername =
+    hashedCredentials[selectedRole]?.username || credentials[selectedRole].username;
 
   const roles: Array<{
     id: UserRole;
@@ -64,16 +71,44 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifying) return;
     const u = username.trim().toLowerCase();
     const p = password.trim();
-    const expected = credentials[selectedRole];
-    if (u === expected.username.toLowerCase() && p === expected.password) {
-      setError('');
-      onLogin(expected.username, selectedRole);
-    } else {
+    const hashed = hashedCredentials[selectedRole];
+    const targetUsername = hashed?.username || credentials[selectedRole].username;
+
+    if (u !== targetUsername.toLowerCase()) {
       setError(t.loginError);
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      let ok = false;
+      if (hashed) {
+        ok = await verifyPassword(p, hashed);
+      } else {
+        ok = credentials[selectedRole].password.length > 0 && p === credentials[selectedRole].password;
+      }
+
+      if (ok) {
+        setError('');
+        onLogin(targetUsername, selectedRole);
+      } else {
+        setError(t.loginError);
+      }
+    } catch {
+      setError(
+        lang === 'ar'
+          ? 'تعذر التحقق من كلمة المرور في هذا المتصفح (يتطلب HTTPS).'
+          : lang === 'en'
+            ? 'Unable to verify password in this browser context (HTTPS required).'
+            : 'এই ব্রাউজারে পাসওয়ার্ড যাচাই করা যায়নি (নিরাপদ HTTPS সংযোগ প্রয়োজন)।',
+      );
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -178,7 +213,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder={credentials[selectedRole].username}
+                    placeholder={expectedUsername}
                     className="min-h-[48px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] ps-10 pe-4 text-base text-[#102A2A] placeholder:text-[#7B9898] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
                     required
                   />
@@ -233,9 +268,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               <button
                 type="submit"
-                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99]"
+                disabled={verifying}
+                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] px-5 text-base font-semibold text-white transition-colors hover:bg-[#0A4343] active:scale-[0.99] disabled:opacity-70"
               >
-                <span>{t.loginButton}</span>
+                <span>
+                  {verifying
+                    ? lang === 'ar'
+                      ? 'جارٍ التحقق...'
+                      : lang === 'en'
+                        ? 'Checking...'
+                        : 'যাচাই হচ্ছে...'
+                    : t.loginButton}
+                </span>
                 <ArrowRight className={`h-4 w-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
               </button>
             </form>

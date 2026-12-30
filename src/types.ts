@@ -78,6 +78,16 @@ export interface RoleCredential {
 
 export type RoleCredentialsMap = Record<UserRole, RoleCredential>;
 
+export interface HashedRoleCredential {
+  username: string;
+  salt: string;
+  hash: string;
+  iterations: number;
+  updatedAt: string;
+}
+
+export type HashedCredentialsMap = Record<UserRole, HashedRoleCredential>;
+
 export interface AuthSession {
   username: string;
   role: UserRole;

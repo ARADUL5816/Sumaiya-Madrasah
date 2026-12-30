@@ -1,4 +1,4 @@
-import type { AccountEntry, AttendanceMap, AuthSession, Exam, ExamMarksMap, FeePayment, Language, MadrasahProfile, Notice, RoleCredentialsMap, SalaryPayment, StaffAttendanceMap, StaffMember, Student, UserRole } from '../types';
+import type { AccountEntry, AttendanceMap, AuthSession, Exam, ExamMarksMap, FeePayment, HashedCredentialsMap, Language, MadrasahProfile, Notice, RoleCredentialsMap, SalaryPayment, StaffAttendanceMap, StaffMember, Student, UserRole } from '../types';
 import {
   createInitialAccounts,
   createInitialAttendance,
@@ -12,6 +12,7 @@ import {
   createInitialStudents,
   INITIAL_PROFILE,
 } from '../data/seed';
+import { normalizeHashedCredentials } from './passwordHash';
 
 export const STORAGE_KEYS = {
   lang: 'sumaiya_lang_v1',
@@ -28,6 +29,7 @@ export const STORAGE_KEYS = {
   staffAttendance: 'sumaiya_staff_attendance_v1',
   salaryPayments: 'sumaiya_salary_payments_v1',
   authCreds: 'sumaiya_auth_creds_v1',
+  authCredsHashed: 'sumaiya_auth_creds_hashed_v1',
 };
 
 export const DEFAULT_CREDENTIALS: RoleCredentialsMap = {
@@ -41,21 +43,41 @@ export function loadCredentials(): RoleCredentialsMap {
   return {
     admin: {
       username: saved?.admin?.username?.trim() || DEFAULT_CREDENTIALS.admin.username,
-      password: saved?.admin?.password || DEFAULT_CREDENTIALS.admin.password,
+      password:
+        typeof saved?.admin?.password === 'string'
+          ? saved.admin.password
+          : DEFAULT_CREDENTIALS.admin.password,
     },
     accountant: {
       username: saved?.accountant?.username?.trim() || DEFAULT_CREDENTIALS.accountant.username,
-      password: saved?.accountant?.password || DEFAULT_CREDENTIALS.accountant.password,
+      password:
+        typeof saved?.accountant?.password === 'string'
+          ? saved.accountant.password
+          : DEFAULT_CREDENTIALS.accountant.password,
     },
     teacher: {
       username: saved?.teacher?.username?.trim() || DEFAULT_CREDENTIALS.teacher.username,
-      password: saved?.teacher?.password || DEFAULT_CREDENTIALS.teacher.password,
+      password:
+        typeof saved?.teacher?.password === 'string'
+          ? saved.teacher.password
+          : DEFAULT_CREDENTIALS.teacher.password,
     },
   };
 }
 
 export function saveCredentials(creds: RoleCredentialsMap): void {
   writeJSON(STORAGE_KEYS.authCreds, creds);
+}
+
+export function loadHashedCredentials(): Partial<HashedCredentialsMap> {
+  const raw = readJSON<unknown>(STORAGE_KEYS.authCredsHashed, null);
+  return normalizeHashedCredentials(raw) ?? {};
+}
+
+export function saveHashedCredentials(creds: Partial<HashedCredentialsMap>): void {
+  const normalized = normalizeHashedCredentials(creds);
+  if (!normalized) return;
+  writeJSON(STORAGE_KEYS.authCredsHashed, normalized);
 }
 
 function readJSON<T>(key: string, fallback: T): T {

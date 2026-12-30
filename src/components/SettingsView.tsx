@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Download, Upload, Save, AlertCircle, KeyRound, Lock, RefreshCw, Cloud } from 'lucide-react';
-import type { Language, MadrasahProfile, RoleCredentialsMap, UserRole } from '../types';
+import type { HashedCredentialsMap, Language, MadrasahProfile, RoleCredentialsMap, UserRole } from '../types';
 import { formatDate, toLocaleDigits, type TranslationDict } from '../i18n';
 import {
   createBackupPayload,
@@ -16,11 +16,19 @@ import { DeveloperCredit } from './DeveloperCredit';
 import { GoogleDriveBackupCard } from './GoogleDriveBackupCard';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 
+export interface SaveCredentialsResult {
+  ok: boolean;
+  reason?: 'forbidden' | 'wrong_current' | 'crypto_unavailable';
+  synced?: boolean;
+  errorKind?: SyncErrorKind;
+}
+
 interface SettingsViewProps {
   lang: Language;
   t: TranslationDict;
   profile: MadrasahProfile;
   credentials: RoleCredentialsMap;
+  hashedCredentials: Partial<HashedCredentialsMap>;
   backupData: MadrasahBackupData;
   syncState: SyncState;
   lastSyncedAt: string | null;
@@ -30,7 +38,12 @@ interface SettingsViewProps {
   onSyncNow: () => Promise<'pulled' | 'seeded' | 'merged' | 'offline'>;
   onPushAllLocal: () => Promise<UpsertBatchSummary>;
   onSave: (profile: MadrasahProfile) => void;
-  onSaveCredentials: (next: RoleCredentialsMap) => void;
+  onSaveCredentials: (
+    role: UserRole,
+    username: string,
+    newPassword: string,
+    currentAdminPassword?: string,
+  ) => Promise<SaveCredentialsResult>;
   onRestoreBackup: (data: MadrasahBackupData) => void;
   onLockApp: () => void;
   onBack: () => void;
@@ -43,6 +56,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   t,
   profile,
   credentials,
+  hashedCredentials,
   backupData,
   syncState,
   lastSyncedAt,
@@ -73,11 +87,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Security / PIN state
   const [pinRole, setPinRole] = useState<UserRole>('admin');
-  const [pinUsername, setPinUsername] = useState<string>(credentials.admin.username);
+  const [pinUsername, setPinUsername] = useState<string>(
+    hashedCredentials.admin?.username || credentials.admin.username,
+  );
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
-  const [pinMessage, setPinMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinMessage, setPinMessage] = useState<{ kind: 'success' | 'warn' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     setForm(profile);
@@ -93,24 +110,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [focusSection]);
 
   useEffect(() => {
-    setPinUsername(credentials[pinRole].username);
+    setPinUsername(hashedCredentials[pinRole]?.username || credentials[pinRole].username);
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
     setPinMessage(null);
-  }, [pinRole, credentials]);
+    // Intentionally reset inputs only when switching the selected role
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinRole]);
 
-  const handleSavePin = (e: React.FormEvent) => {
+  const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (readOnly) return;
+    if (readOnly || pinSaving) return;
     const cleanUser = pinUsername.trim();
     const nextPass = newPin.trim();
     const confirmPass = confirmPin.trim();
 
-    if (pinRole === 'admin' && currentPin.trim() !== credentials.admin.password) {
-      setPinMessage({ kind: 'error', text: t.auth.pinWrongCurrentError });
-      return;
-    }
     if (!cleanUser || nextPass.length < 4) {
       setPinMessage({ kind: 'error', text: t.auth.pinLengthError });
       return;
@@ -120,18 +135,78 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
 
-    onSaveCredentials({
-      ...credentials,
-      [pinRole]: {
-        username: cleanUser,
-        password: nextPass,
-      },
-    });
+    setPinSaving(true);
+    const result = await onSaveCredentials(
+      pinRole,
+      cleanUser,
+      nextPass,
+      pinRole === 'admin' ? currentPin.trim() : undefined,
+    );
+    setPinSaving(false);
+
+    if (!result.ok) {
+      if (result.reason === 'wrong_current') {
+        setPinMessage({ kind: 'error', text: t.auth.pinWrongCurrentError });
+      } else if (result.reason === 'forbidden') {
+        setPinMessage({
+          kind: 'error',
+          text:
+            lang === 'ar'
+              ? 'فقط المدير (Admin) يمكنه تغيير كلمات المرور.'
+              : lang === 'en'
+                ? 'Only Admin can change passwords.'
+                : 'শুধুমাত্র অ্যাডমিন পাসওয়ার্ড পরিবর্তন করতে পারবেন।',
+        });
+      } else {
+        setPinMessage({
+          kind: 'error',
+          text:
+            lang === 'ar'
+              ? 'تعذر تشفير كلمة المرور في هذا المتصفح (يتطلب HTTPS).'
+              : lang === 'en'
+                ? 'Unable to hash password in this browser context (HTTPS required).'
+                : 'এই ব্রাউজারে পাসওয়ার্ড নিরাপদভাবে সংরক্ষণ করা যায়নি (HTTPS সংযোগ প্রয়োজন)।',
+        });
+      }
+      return;
+    }
+
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
-    setPinMessage({ kind: 'success', text: t.auth.pinSavedMsg });
-    window.setTimeout(() => setPinMessage(null), 4000);
+
+    if (result.synced) {
+      setPinMessage({
+        kind: 'success',
+        text:
+          lang === 'ar'
+            ? 'تم حفظ كلمة المرور وتفعيلها على جميع الأجهزة (الهاتف والكمبيوتر).'
+            : lang === 'en'
+              ? 'Password saved and synced to all devices (phone & laptop).'
+              : 'পাসওয়ার্ড সংরক্ষিত হয়েছে এবং ফোন ও ল্যাপটপসহ সব ডিভাইসে কার্যকর হয়েছে।',
+      });
+    } else if (result.errorKind === 'permission') {
+      setPinMessage({
+        kind: 'warn',
+        text:
+          lang === 'ar'
+            ? 'تم الحفظ محلياً، لكن فشلت المزامنة السحابية. يرجى تحديث Firestore Rules لـ settings/auth.'
+            : lang === 'en'
+              ? 'Saved on this device, but cloud sync failed. Please publish updated Firestore Rules for settings/auth.'
+              : 'এই ডিভাইসে সংরক্ষিত হয়েছে, তবে ক্লাউডে সিঙ্ক হয়নি। Firebase Console-এ আপডেট করা Firestore Rules (settings/auth) Publish করুন।',
+      });
+    } else {
+      setPinMessage({
+        kind: 'warn',
+        text:
+          lang === 'ar'
+            ? 'تم الحفظ على هذا الجهاز (دون إنترنت). يرجى الحفظ مرة أخرى عند الاتصال للمزامنة.'
+            : lang === 'en'
+              ? 'Saved on this device only (offline). Please save again when online to sync across devices.'
+              : 'অফলাইনে থাকায় এই ডিভাইসে সংরক্ষিত হয়েছে। সব ডিভাইসে কার্যকর করতে ইন্টারনেট সংযোগ দিয়ে আবার সংরক্ষণ করুন।',
+      });
+    }
+    window.setTimeout(() => setPinMessage(null), 6000);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -632,6 +707,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        {readOnly && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+            <Lock className="h-4 w-4 shrink-0" />
+            <span>
+              {lang === 'ar'
+                ? 'فقط المدير (Admin) يمكنه تغيير كلمات المرور.'
+                : lang === 'en'
+                  ? 'Only Admin can change passwords.'
+                  : 'শুধুমাত্র অ্যাডমিন (মুহতামিম) পাসওয়ার্ড পরিবর্তন করতে পারবেন।'}
+            </span>
+          </div>
+        )}
+
         <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-75">
         <div className="grid grid-cols-3 gap-2">
           {(['admin', 'accountant', 'teacher'] as UserRole[]).map((role) => {
@@ -733,7 +821,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
               pinMessage.kind === 'success'
                 ? 'bg-[#E6F4F1] text-[#0F5C5C]'
-                : 'bg-red-50 text-red-700'
+                : pinMessage.kind === 'warn'
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'bg-red-50 text-red-700'
             }`}
           >
             {pinMessage.kind === 'success' ? (
@@ -748,10 +838,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {!readOnly && (
           <button
             type="submit"
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343]"
+            disabled={pinSaving}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5C5C] text-sm font-semibold text-white hover:bg-[#0A4343] disabled:opacity-60"
           >
-            <KeyRound className="h-4 w-4" />
-            <span>{t.auth.savePinBtn}</span>
+            <KeyRound className={`h-4 w-4 ${pinSaving ? 'animate-pulse' : ''}`} />
+            <span>
+              {pinSaving
+                ? lang === 'ar'
+                  ? 'جارٍ الحفظ والمزامنة...'
+                  : lang === 'en'
+                    ? 'Saving & syncing...'
+                    : 'সংরক্ষণ ও সিঙ্ক হচ্ছে...'
+                : t.auth.savePinBtn}
+            </span>
           </button>
         )}
       </form>

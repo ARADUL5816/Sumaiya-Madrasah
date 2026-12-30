@@ -14,6 +14,7 @@ import type {
   Exam,
   ExamMarksMap,
   FeePayment,
+  HashedCredentialsMap,
   Language,
   MadrasahProfile,
   MenuView,
@@ -28,11 +29,13 @@ import type {
 } from './types';
 import { TRANSLATIONS } from './i18n';
 import {
+  DEFAULT_CREDENTIALS,
   loadAccounts,
   loadAttendance,
   loadCredentials,
   loadExamMarks,
   loadExams,
+  loadHashedCredentials,
   loadLanguage,
   loadNotices,
   loadPayments,
@@ -48,6 +51,7 @@ import {
   saveCredentials,
   saveExamMarks,
   saveExams,
+  saveHashedCredentials,
   saveLanguage,
   saveNotices,
   savePayments,
@@ -63,6 +67,7 @@ import {
   recordDeletedId,
   type MadrasahBackupData,
 } from './utils/storage';
+import { createHashedCredential, verifyPassword } from './utils/passwordHash';
 import {
   COLLECTIONS,
   cloudDeleteAccountEntry,
@@ -74,6 +79,7 @@ import {
   cloudDeleteStudent,
   cloudReplaceAllData,
   cloudSaveAccountEntry,
+  cloudSaveAuthCredentials,
   cloudSaveDayAttendance,
   cloudSaveExam,
   cloudSaveExamMarks,
@@ -102,7 +108,7 @@ import { StudentsView } from './components/StudentsView';
 import { AttendanceView } from './components/AttendanceView';
 import { FeesView } from './components/FeesView';
 import { NoticesView } from './components/NoticesView';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, type SaveCredentialsResult } from './components/SettingsView';
 import { MenuRootView } from './components/MenuView';
 import { ExamsView } from './components/ExamsView';
 import { AccountsView } from './components/AccountsView';
@@ -113,6 +119,9 @@ export default function App() {
   const [lang, setLang] = useState<Language>(() => loadLanguage());
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
   const [credentials, setCredentials] = useState<RoleCredentialsMap>(() => loadCredentials());
+  const [hashedCredentials, setHashedCredentials] = useState<Partial<HashedCredentialsMap>>(() =>
+    loadHashedCredentials(),
+  );
   const [students, setStudents] = useState<Student[]>(() => loadStudents());
   const [attendance, setAttendance] = useState<AttendanceMap>(() => loadAttendance());
   const [payments, setPayments] = useState<FeePayment[]>(() => loadPayments());
@@ -234,6 +243,32 @@ export default function App() {
   const createDocId = (prefix: string) =>
     `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
+  const applyIncomingHashedCredentials = React.useCallback(
+    (incoming: Partial<HashedCredentialsMap>) => {
+      setHashedCredentials((prev) => {
+        const merged: Partial<HashedCredentialsMap> = { ...prev, ...incoming };
+        saveHashedCredentials(merged);
+        return merged;
+      });
+      setCredentials((prev) => {
+        const next: RoleCredentialsMap = {
+          admin: incoming.admin
+            ? { username: incoming.admin.username, password: '' }
+            : prev.admin,
+          accountant: incoming.accountant
+            ? { username: incoming.accountant.username, password: '' }
+            : prev.accountant,
+          teacher: incoming.teacher
+            ? { username: incoming.teacher.username, password: '' }
+            : prev.teacher,
+        };
+        saveCredentials(next);
+        return next;
+      });
+    },
+    [],
+  );
+
   const attachLiveListeners = React.useCallback(() => {
     if (liveUnsubRef.current) return;
     liveUnsubRef.current = subscribeToCloudData({
@@ -283,6 +318,7 @@ export default function App() {
         setProfile(nextProfile);
         saveProfile(nextProfile);
       },
+      onAuthCredentials: applyIncomingHashedCredentials,
       onMetaChange: ({ hasPendingWrites: pending, fromCache }) => {
         setHasPendingWrites(pending);
         if (!navigator.onLine) {
@@ -297,7 +333,7 @@ export default function App() {
       },
       onError: handleCloudError,
     });
-  }, [handleCloudError]);
+  }, [applyIncomingHashedCredentials, handleCloudError]);
 
   const applyCloudSnapshot = React.useCallback((data: MadrasahBackupData) => {
     applyBackupData(data);
@@ -324,6 +360,9 @@ export default function App() {
     setSyncErrorKind(null);
     const localSnapshot = loadAllLocalData();
     const result = await syncFromCloud(localSnapshot);
+    if (result.authCredentials) {
+      applyIncomingHashedCredentials(result.authCredentials);
+    }
     if ((result.mode === 'merged' || result.mode === 'pulled') && result.data) {
       applyCloudSnapshot(result.data);
       setLastSyncedAt(loadLastSyncedAt());
@@ -358,7 +397,7 @@ export default function App() {
       setSyncErrorKind(result.errorKind ?? 'offline');
     }
     return 'offline';
-  }, [applyCloudSnapshot, attachLiveListeners]);
+  }, [applyCloudSnapshot, applyIncomingHashedCredentials, attachLiveListeners]);
 
   const handlePushAllLocalToCloud = React.useCallback(async (): Promise<UpsertBatchSummary> => {
     if (session?.role !== 'admin') {
@@ -450,10 +489,70 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleSaveCredentials = (next: RoleCredentialsMap) => {
-    if (session?.role !== 'admin') return;
-    setCredentials(next);
-    saveCredentials(next);
+  const handleSaveCredentials = async (
+    role: UserRole,
+    cleanUsername: string,
+    newPassword: string,
+    currentAdminPassword?: string,
+  ): Promise<SaveCredentialsResult> => {
+    if (session?.role !== 'admin') {
+      return { ok: false, reason: 'forbidden' };
+    }
+
+    try {
+      if (role === 'admin') {
+        const existingAdminHash = hashedCredentials.admin;
+        const validCurrent = existingAdminHash
+          ? await verifyPassword(currentAdminPassword ?? '', existingAdminHash)
+          : credentials.admin.password.length > 0 &&
+            (currentAdminPassword ?? '') === credentials.admin.password;
+        if (!validCurrent) {
+          return { ok: false, reason: 'wrong_current' };
+        }
+      }
+
+      const resolveRoleHash = async (targetRole: UserRole) => {
+        if (targetRole === role) {
+          return createHashedCredential(cleanUsername, newPassword);
+        }
+        if (hashedCredentials[targetRole]) {
+          return hashedCredentials[targetRole]!;
+        }
+        const fallbackUsername =
+          credentials[targetRole].username.trim() || DEFAULT_CREDENTIALS[targetRole].username;
+        const fallbackPassword =
+          credentials[targetRole].password || DEFAULT_CREDENTIALS[targetRole].password;
+        return createHashedCredential(fallbackUsername, fallbackPassword);
+      };
+
+      const [adminHash, accountantHash, teacherHash] = await Promise.all([
+        resolveRoleHash('admin'),
+        resolveRoleHash('accountant'),
+        resolveRoleHash('teacher'),
+      ]);
+
+      const nextHashed: HashedCredentialsMap = {
+        admin: adminHash,
+        accountant: accountantHash,
+        teacher: teacherHash,
+      };
+
+      // Save salted hashes locally and scrub plaintext passwords from localStorage
+      applyIncomingHashedCredentials(nextHashed);
+
+      // Push salted hashes to Firestore settings/auth so laptops & phones update immediately
+      const cloudRes = await cloudSaveAuthCredentials(nextHashed);
+      if (cloudRes.ok) {
+        setLastSyncedAt(loadLastSyncedAt());
+      }
+      return {
+        ok: true,
+        synced: cloudRes.ok,
+        errorKind: cloudRes.errorKind,
+      };
+    } catch {
+      return { ok: false, reason: 'crypto_unavailable' };
+    }
   };
 
   const handleLogout = () => {
@@ -812,6 +911,7 @@ export default function App() {
           t={t}
           profile={profile}
           credentials={credentials}
+          hashedCredentials={hashedCredentials}
           onLogin={handleLogin}
         />
         <OfflineIndicator t={t} />
@@ -1143,6 +1243,7 @@ export default function App() {
             t={t}
             profile={profile}
             credentials={credentials}
+            hashedCredentials={hashedCredentials}
             backupData={{
               students,
               attendance,
