@@ -84,15 +84,15 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
     lang === 'bn' ? 'শুধু দেখার জন্য' : lang === 'ar' ? 'للعرض فقط' : 'View only';
 
   return (
-    <div className="animate-fade-up space-y-5 pb-6">
+    <div className="animate-fade-up space-y-3.5 pb-6">
       <div>
         <h2 className="text-lg font-bold text-[#102A2A] sm:text-xl">{t.menu.title}</h2>
         <p className="text-xs text-[#4D6A6A]">{t.menu.subtitle}</p>
       </div>
 
       {/* Authority Identity Card */}
-      <div className="surface-card flex items-center gap-3.5 p-4">
-        <EmblemImage size={54} alt={madrasahName} />
+      <div className="surface-card flex items-center gap-3 p-3.5">
+        <EmblemImage size={48} alt={madrasahName} />
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-bold text-[#102A2A] truncate sm:text-base">{madrasahName}</h3>
           <p className="mt-0.5 text-xs text-[#4D6A6A] truncate">{madrasahAddress}</p>
@@ -105,13 +105,13 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
       </div>
 
       {/* Management Section (Role Filtered) */}
-      <section className="space-y-2">
+      <section className="space-y-1.5">
         <h3 className="px-1 text-xs font-semibold text-[#4D6A6A]">{t.menu.managementSection}</h3>
         <div className="surface-card divide-y divide-[#EEF5F3] overflow-hidden">
           <button
             type="button"
             onClick={() => onOpenSubView('students')}
-            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+            className="flex min-h-[60px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-[#F7FBFA]"
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F5C5C]">

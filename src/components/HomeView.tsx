@@ -98,7 +98,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="animate-fade-up space-y-5 pb-6">
       {/* Full-top Welcome Hero Banner (replaces header banner image on Home) */}
-      <section className="islamic-pattern relative -mx-3 overflow-hidden rounded-b-3xl bg-[#0F5C5C] px-4 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-4 text-white shadow-sm sm:mx-0 sm:rounded-2xl sm:px-6 sm:pt-5 sm:pb-6">
+      <section className="islamic-pattern pt-hero-safe relative -mx-3 overflow-hidden rounded-b-3xl bg-[#0F5C5C] px-4 pb-4 text-white shadow-sm sm:mx-0 sm:rounded-2xl sm:px-6 sm:pt-5 sm:pb-6">
         <div className="flex items-start justify-between gap-2">
           <p className="font-arabic-display min-w-0 truncate text-base leading-snug text-[#F0DFB8] sm:text-lg">
             {t.bismillah}

@@ -77,6 +77,18 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+.pt-hero-safe {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+}
+
+html.is-android-apk .pt-safe {
+  padding-top: 0px;
+}
+
+html.is-android-apk .pt-hero-safe {
+  padding-top: 0.75rem;
+}
+
 .surface-card {
   background-color: #ffffff;
   border: 1px solid #DFECE9;

@@ -1072,7 +1072,7 @@ export default function App() {
       {/* Main Content Area (bottom padded for fixed tab bar) */}
       <main
         className={`mx-auto max-w-5xl px-3 pb-20 sm:px-6 sm:pb-24 ${
-          isHomeScreen ? 'pt-0 sm:pt-4' : 'pt-2.5 sm:pt-4'
+          isHomeScreen ? 'pt-0 sm:pt-4' : 'pt-2 sm:pt-4'
         }`}
       >
         {isHomeScreen && (
