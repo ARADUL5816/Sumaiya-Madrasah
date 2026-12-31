@@ -458,7 +458,15 @@ export const VoiceNoticeModal: React.FC<VoiceNoticeModalProps> = ({
     setFeedback('');
 
     try {
-      const response = await fetch('/api/tts', {
+      const isNativeShell =
+        typeof window !== 'undefined' &&
+        Boolean(
+          (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
+        );
+      const ttsEndpoint = isNativeShell
+        ? 'https://sumaiya-madrasah.vercel.app/api/tts'
+        : '/api/tts';
+      const response = await fetch(ttsEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

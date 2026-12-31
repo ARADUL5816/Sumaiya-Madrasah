@@ -79,6 +79,7 @@ interface VercelRequestLike {
 interface VercelResponseLike {
   status: (code: number) => VercelResponseLike;
   json: (data: unknown) => void;
+  end?: () => void;
   setHeader?: (name: string, value: string) => void;
 }
 
@@ -116,12 +117,35 @@ function parseRequestBody(rawBody: unknown): {
   return typeof rawBody === 'object' ? (rawBody as Record<string, unknown>) : {};
 }
 
+const ALLOWED_ORIGINS = new Set<string>([
+  'https://sumaiya-madrasah.vercel.app',
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+]);
+
 export default async function handler(
   req: VercelRequestLike,
   res: VercelResponseLike,
 ): Promise<void> {
+  const originHeader = req.headers?.origin;
+  const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+  if (typeof origin === 'string' && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader?.('Access-Control-Allow-Origin', origin);
+    res.setHeader?.('Vary', 'Origin');
+    res.setHeader?.('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204);
+    if (res.end) res.end();
+    else res.json({});
+    return;
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader?.('Allow', 'POST');
+    res.setHeader?.('Allow', 'POST, OPTIONS');
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
