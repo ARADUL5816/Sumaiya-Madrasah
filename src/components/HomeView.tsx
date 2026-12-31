@@ -21,15 +21,21 @@ import {
   type TranslationDict,
 } from '../i18n';
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
+import type { SyncState } from '../utils/cloudSync';
+import { SyncStatusBadge } from './SyncStatusBadge';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface HomeViewProps {
   lang: Language;
+  onChangeLang: (lang: Language) => void;
   t: TranslationDict;
   profile: MadrasahProfile;
   students: Student[];
   attendance: AttendanceMap;
   payments: FeePayment[];
   notices: Notice[];
+  syncState: SyncState;
+  onOpenSyncSettings: () => void;
   onOpenStudents: (opts?: { openAdd?: boolean; classFilter?: ClassId | 'all' }) => void;
   onOpenAttendance: () => void;
   onOpenFees: (tab?: 'collect' | 'due' | 'receipts') => void;
@@ -38,12 +44,15 @@ interface HomeViewProps {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   lang,
+  onChangeLang,
   t,
   profile,
   students,
   attendance,
   payments,
   notices,
+  syncState,
+  onOpenSyncSettings,
   onOpenStudents,
   onOpenAttendance,
   onOpenFees,
@@ -88,21 +97,41 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="animate-fade-up space-y-5 pb-6">
-      {/* Compact Welcome Hero Banner */}
-      <section className="islamic-pattern relative overflow-hidden rounded-2xl bg-[#0F5C5C] px-5 py-5 text-white sm:px-6 sm:py-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Full-top Welcome Hero Banner (replaces header banner image on Home) */}
+      <section className="islamic-pattern relative -mx-3 overflow-hidden rounded-b-3xl bg-[#0F5C5C] px-4 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-4 text-white shadow-sm sm:mx-0 sm:rounded-2xl sm:px-6 sm:pt-5 sm:pb-6">
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-arabic-display min-w-0 truncate text-base leading-snug text-[#F0DFB8] sm:text-lg">
+            {t.bismillah}
+          </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <SyncStatusBadge
+              state={syncState}
+              t={t}
+              variant="header"
+              tone="dark"
+              onClick={onOpenSyncSettings}
+            />
+            <LanguageSwitcher
+              value={lang}
+              onChange={onChangeLang}
+              variant="light-on-dark"
+              size="mini"
+            />
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="font-arabic-display text-base text-[#F0DFB8]">{t.bismillah}</p>
-            <p className="mt-1 text-xs font-medium text-[#CFE8E2]">
+            <p className="text-xs font-medium text-[#CFE8E2]">
               <span>{t.home.greeting}</span>
               <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
               <span className="tabular-nums">{formatDate(today, lang)}</span>
             </p>
-            <h2 className="mt-1 text-lg font-bold leading-snug text-white sm:text-xl text-balance">
+            <h2 className="mt-1 text-lg font-bold leading-snug text-white sm:text-2xl text-balance">
               {madrasahName}
             </h2>
           </div>
-          <div className="flex shrink-0 items-center gap-3 text-xs text-[#D8EFEA] sm:flex-col sm:items-end sm:gap-1">
+          <div className="flex shrink-0 items-center gap-2 text-xs text-[#D8EFEA] sm:flex-col sm:items-end sm:gap-0.5">
             <span>{formatMonth(currentMonth, lang)}</span>
             <span className="opacity-50 sm:hidden" aria-hidden="true">·</span>
             <span className="tabular-nums">

@@ -65,16 +65,42 @@ jobs:
               raise SystemExit(0)
 
           res_dir = "android/app/src/main/res"
-          logo_path = "public/pwa-512x512.png"
-          maskable_path = "public/pwa-maskable-512x512.png"
+          logo_path = "public/assets/madrasah-logo.png"
+          if not os.path.exists(logo_path):
+              logo_path = "public/pwa-512x512.png"
 
           if not os.path.exists(logo_path):
               print("Logo file not found:", logo_path)
               raise SystemExit(0)
 
-          logo = Image.open(logo_path).convert("RGBA")
-          fg_src = Image.open(maskable_path).convert("RGBA") if os.path.exists(maskable_path) else logo
+          raw_logo = Image.open(logo_path).convert("RGBA")
 
+          # Tightly crop around non-white / non-transparent pixels while keeping a true 1:1 square
+          # so the round Madrasah seal is perfectly centered and NEVER stretched or squished.
+          rw, rh = raw_logo.size
+          px = raw_logo.load()
+          minx, miny, maxx, maxy = rw, rh, 0, 0
+          for y in range(rh):
+              for x in range(rw):
+                  r, g, b, a = px[x, y]
+                  if a > 20 and not (r > 245 and g > 245 and b > 245):
+                      if x < minx: minx = x
+                      if y < miny: miny = y
+                      if x > maxx: maxx = x
+                      if y > maxy: maxy = y
+
+          if maxx > minx and maxy > miny:
+              cropped = raw_logo.crop((minx, miny, maxx + 1, maxy + 1))
+          else:
+              cropped = raw_logo
+
+          cw, ch = cropped.size
+          side = max(cw, ch)
+          square_logo = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+          square_logo.paste(cropped, ((side - cw) // 2, (side - ch) // 2), cropped)
+          print(f"Cropped logo cleanly: {rw}x{rh} -> content {cw}x{ch} -> square {side}x{side}")
+
+          # Legacy launcher icons: fill ~92% with just a subtle graceful white rim
           launcher_sizes = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -82,6 +108,19 @@ jobs:
               "mipmap-xxhdpi": 144,
               "mipmap-xxxhdpi": 192,
           }
+          for folder, size in launcher_sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              canvas = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+              inner = max(1, int(round(size * 0.92)))
+              resized = square_logo.resize((inner, inner), Image.Resampling.LANCZOS)
+              off = (size - inner) // 2
+              canvas.paste(resized, (off, off), resized)
+              canvas.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+              canvas.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+          # Android Adaptive Icon foreground (108dp canvas; launchers show the center ~66.7% = 72dp).
+          # Filling ~64.5% puts the green seal boldly edge-to-edge with only a tiny neat white rim.
           fg_sizes = {
               "mipmap-mdpi": 108,
               "mipmap-hdpi": 162,
@@ -89,22 +128,14 @@ jobs:
               "mipmap-xxhdpi": 324,
               "mipmap-xxxhdpi": 432,
           }
-
-          for folder, size in launcher_sizes.items():
-              out_dir = os.path.join(res_dir, folder)
-              os.makedirs(out_dir, exist_ok=True)
-              resized = logo.resize((size, size), Image.Resampling.LANCZOS)
-              resized.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
-              resized.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
-
           for folder, size in fg_sizes.items():
               out_dir = os.path.join(res_dir, folder)
               os.makedirs(out_dir, exist_ok=True)
               canvas = Image.new("RGBA", (size, size), (255, 255, 255, 255))
-              inner = int(size * 0.72)
-              resized_fg = fg_src.resize((inner, inner), Image.Resampling.LANCZOS)
-              offset = (size - inner) // 2
-              canvas.paste(resized_fg, (offset, offset), resized_fg)
+              inner = max(1, int(round(size * 0.645)))
+              resized_fg = square_logo.resize((inner, inner), Image.Resampling.LANCZOS)
+              off = (size - inner) // 2
+              canvas.paste(resized_fg, (off, off), resized_fg)
               canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"), "PNG")
 
           bg_xml_path = os.path.join(res_dir, "values", "ic_launcher_background.xml")
@@ -112,45 +143,54 @@ jobs:
           with open(bg_xml_path, "w", encoding="utf-8") as f:
               f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n')
 
-          # Replace EVERY default Capacitor splash.png (portrait, landscape, and default)
-          # with the Madrasah logo centered on a clean white background.
+          # Dedicated 1:1 transparent splash icon centered at 64% inside safe zone (never clipped/squished)
+          drawable_dir = os.path.join(res_dir, "drawable")
+          os.makedirs(drawable_dir, exist_ok=True)
+          splash_logo_canvas = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
+          inner_splash = 328  # ~64% safely inside Android 12+ circular splash mask
+          resized_icon = square_logo.resize((inner_splash, inner_splash), Image.Resampling.LANCZOS)
+          pos = (512 - inner_splash) // 2
+          splash_logo_canvas.paste(resized_icon, (pos, pos), resized_icon)
+          splash_logo_canvas.save(os.path.join(drawable_dir, "splash_madrasah_logo.png"), "PNG")
+
+          # Non-stretching layer-list splash drawable for pre-Android 12 (true square 220dp x 220dp centered)
+          splash_square_png = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
+          splash_square_img = square_logo.resize((492, 492), Image.Resampling.LANCZOS)
+          splash_square_png.paste(splash_square_img, (10, 10), splash_square_img)
+          splash_square_png.save(os.path.join(drawable_dir, "splash_madrasah_seal.png"), "PNG")
+
+          with open(os.path.join(drawable_dir, "splash_screen.xml"), "w", encoding="utf-8") as f:
+              f.write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <item android:drawable="@android:color/white" />\n'
+                  '    <item\n'
+                  '        android:width="180dp"\n'
+                  '        android:height="180dp"\n'
+                  '        android:gravity="center"\n'
+                  '        android:drawable="@drawable/splash_madrasah_seal" />\n'
+                  '</layer-list>\n'
+              )
+
+          # Replace any default Capacitor splash*.png with centered non-distorted square logo
           splash_count = 0
           for root, _dirs, files in os.walk(res_dir):
               for fname in files:
-                  if fname.lower().startswith("splash") and fname.lower().endswith(".png"):
+                  if fname.lower().startswith("splash") and fname.lower().endswith(".png") and fname not in ("splash_madrasah_logo.png", "splash_madrasah_seal.png"):
                       fpath = os.path.join(root, fname)
                       try:
                           with Image.open(fpath) as existing:
                               sw, sh = existing.size
                       except Exception:
                           sw, sh = (1080, 1920)
-                      canvas = Image.new("RGBA", (sw, sh), (255, 255, 255, 255))
+                      canvas = Image.new("RGB", (sw, sh), (255, 255, 255))
                       logo_size = max(160, min(int(min(sw, sh) * 0.42), 512))
-                      resized_splash = logo.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
-                      ox = (sw - logo_size) // 2
-                      oy = (sh - logo_size) // 2
-                      canvas.paste(resized_splash, (ox, oy), resized_splash)
-                      canvas.convert("RGB").save(fpath, "PNG")
+                      resized_splash = square_logo.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
+                      canvas.paste(resized_splash, ((sw - logo_size) // 2, (sh - logo_size) // 2), resized_splash)
+                      canvas.save(fpath, "PNG")
                       splash_count += 1
-                      print(f"Replaced splash: {fpath} ({sw}x{sh})")
 
-          # Ensure a crisp safe-zone splash icon exists for Android 12+ SplashScreen API
-          drawable_dir = os.path.join(res_dir, "drawable")
-          os.makedirs(drawable_dir, exist_ok=True)
-          splash_logo_canvas = Image.new("RGBA", (512, 512), (255, 255, 255, 0))
-          inner_splash = 308  # ~60% so circular Android 12+ mask never clips the round seal
-          resized_icon = logo.resize((inner_splash, inner_splash), Image.Resampling.LANCZOS)
-          pos = (512 - inner_splash) // 2
-          splash_logo_canvas.paste(resized_icon, (pos, pos), resized_icon)
-          splash_logo_canvas.save(os.path.join(drawable_dir, "splash_madrasah_logo.png"), "PNG")
-
-          # Always also write a clean drawable/splash.png fallback
-          fallback_splash = Image.new("RGB", (1080, 1920), (255, 255, 255))
-          fb_logo = logo.resize((420, 420), Image.Resampling.LANCZOS)
-          fallback_splash.paste(fb_logo, ((1080 - 420) // 2, (1920 - 420) // 2), fb_logo)
-          fallback_splash.save(os.path.join(drawable_dir, "splash.png"), "PNG")
-
-          # Override Android 12+ splash icon cleanly using the exact parent style from values/styles.xml
+          # Point values/styles.xml AppTheme.NoActionBarLaunch to our non-stretching @drawable/splash_screen
           import re
           styles_path = os.path.join(res_dir, "values", "styles.xml")
           parent_style = "Theme.SplashScreen"
@@ -160,7 +200,12 @@ jobs:
               m = re.search(r'<style[^>]*name="AppTheme\.NoActionBarLaunch"[^>]*parent="([^"]+)"', st)
               if m:
                   parent_style = m.group(1)
+              updated_st = st.replace("@drawable/splash", "@drawable/splash_screen")
+              if updated_st != st:
+                  with open(styles_path, "w", encoding="utf-8") as f:
+                      f.write(updated_st)
 
+          # Android 12+ SplashScreen API (true 1:1 square icon on pure white background)
           v31_dir = os.path.join(res_dir, "values-v31")
           os.makedirs(v31_dir, exist_ok=True)
           with open(os.path.join(v31_dir, "styles.xml"), "w", encoding="utf-8") as f:
@@ -174,7 +219,7 @@ jobs:
                   '</resources>\n'
               )
 
-          print(f"Applied Madrasah launcher icons and {splash_count} splash screens successfully.")
+          print(f"Applied crisp cropped launcher icons and {splash_count} splash screens successfully.")
           PYEOF
 
       - name: Add microphone permission for voice notice recording

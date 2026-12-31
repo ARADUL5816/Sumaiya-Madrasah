@@ -5,6 +5,7 @@ interface LanguageSwitcherProps {
   value: Language;
   onChange: (lang: Language) => void;
   variant?: 'compact' | 'light-on-dark' | 'expanded';
+  size?: 'default' | 'mini';
 }
 
 const LANG_OPTIONS: Array<{ id: Language; short: string; label: string }> = [
@@ -17,6 +18,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
   value,
   onChange,
   variant = 'compact',
+  size = 'default',
 }) => {
   if (variant === 'expanded') {
     return (
@@ -44,11 +46,14 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
   }
 
   const isDark = variant === 'light-on-dark';
+  const isMini = size === 'mini';
 
   return (
     <div
-      className={`inline-flex items-center gap-0.5 rounded-xl p-1 shrink-0 ${
-        isDark ? 'bg-white/20 border border-white/25' : 'bg-[#EBF5F2] border border-[#D4E6E1]'
+      className={`inline-flex items-center gap-0.5 shrink-0 ${
+        isMini ? 'rounded-lg p-0.5' : 'rounded-xl p-1'
+      } ${
+        isDark ? 'bg-white/15 border border-white/25' : 'bg-[#EBF5F2] border border-[#D4E6E1]'
       }`}
       role="group"
       aria-label={value === 'ar' ? 'اللغة' : value === 'en' ? 'Language' : 'ভাষা'}
@@ -60,7 +65,11 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`min-h-[34px] min-w-[38px] rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`${
+              isMini
+                ? 'h-6 min-w-[28px] rounded-md px-1.5 text-[10px]'
+                : 'min-h-[34px] min-w-[38px] rounded-lg px-2 text-xs'
+            } font-semibold transition-colors whitespace-nowrap shrink-0 ${
               active
                 ? isDark
                   ? 'bg-white text-[#0F5C5C]'

@@ -1024,58 +1024,73 @@ export default function App() {
           },
         ];
 
+  const isHomeScreen = isAdmin && activeTab === 'home';
+
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
       lang={lang}
       className="min-h-screen bg-[#F4F8F7] text-[#102A2A]"
     >
-      {/* Solid Sticky Header with official Madrasah banner */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#DCEAE7] bg-white pt-safe">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2.5 px-3 sm:px-6">
-          <button
-            type="button"
-            onClick={() => navigateTab(getLandingTabForRole(userRole))}
-            className="flex min-w-0 flex-1 items-center text-start"
-            aria-label={madrasahName}
-          >
-            <MadrasahHeaderBanner
-              variant="app"
-              alt={madrasahName}
-              className="max-h-[42px] sm:max-h-[55px]"
-            />
-          </button>
+      {/* Compact Sticky Header with official Madrasah banner (other tabs; Home uses top hero) */}
+      {!isHomeScreen && (
+        <header className="no-print sticky top-0 z-30 border-b border-[#D7E6E2] bg-white/95 backdrop-blur-sm pt-safe shadow-[0_1px_3px_rgba(15,92,92,0.05)]">
+          <div className="mx-auto flex h-12 sm:h-14 max-w-5xl items-center justify-between gap-2 px-2.5 sm:px-6">
+            <button
+              type="button"
+              onClick={() => navigateTab(getLandingTabForRole(userRole))}
+              className="flex min-w-0 flex-1 items-center text-start"
+              aria-label={madrasahName}
+            >
+              <MadrasahHeaderBanner
+                variant="app"
+                alt={madrasahName}
+                className="max-h-[36px] sm:max-h-[46px]"
+              />
+            </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <SyncStatusBadge
-              state={syncState}
-              t={t}
-              variant="header"
-              onClick={() => {
-                setActiveTab('menu');
-                setMenuView('settings');
-                window.scrollTo({ top: 0, behavior: 'instant' });
-              }}
-            />
-            <div className="hidden lg:flex">
-              <PWAInstallButton t={t} mode="inline" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <SyncStatusBadge
+                state={syncState}
+                t={t}
+                variant="header"
+                onClick={() => {
+                  setActiveTab('menu');
+                  setMenuView('settings');
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }}
+              />
+              <div className="hidden lg:flex">
+                <PWAInstallButton t={t} mode="inline" />
+              </div>
+              <LanguageSwitcher value={lang} onChange={setLang} variant="compact" size="mini" />
             </div>
-            <LanguageSwitcher value={lang} onChange={setLang} variant="compact" />
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* Main Content Area (bottom padded for fixed tab bar) */}
-      <main className="mx-auto max-w-5xl px-3 pt-3 pb-20 sm:px-6 sm:pt-4 sm:pb-24">
-        {isAdmin && activeTab === 'home' && (
+      <main
+        className={`mx-auto max-w-5xl px-3 pb-20 sm:px-6 sm:pb-24 ${
+          isHomeScreen ? 'pt-0 sm:pt-4' : 'pt-2.5 sm:pt-4'
+        }`}
+      >
+        {isHomeScreen && (
           <HomeView
             lang={lang}
+            onChangeLang={setLang}
             t={t}
             profile={profile}
             students={students}
             attendance={attendance}
             payments={payments}
             notices={notices}
+            syncState={syncState}
+            onOpenSyncSettings={() => {
+              setActiveTab('menu');
+              setMenuView('settings');
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
             onOpenStudents={openStudentsFromHome}
             onOpenAttendance={() => navigateTab('attendance')}
             onOpenFees={(tab) => openFeesFromAnywhere(tab ?? 'collect')}
