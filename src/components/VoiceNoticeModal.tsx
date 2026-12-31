@@ -496,6 +496,33 @@ export const VoiceNoticeModal: React.FC<VoiceNoticeModalProps> = ({
                 : 'ভয়েস তৈরির সার্ভিসটি এখনো কনফিগার করা হয়নি।',
           );
         }
+        if (data.code === 'INVALID_API_KEY') {
+          throw new Error(
+            lang === 'ar'
+              ? 'مفتاح الصوت (GEMINI_API_KEY) غير صالح في الخادم. يرجى تحديثه وإعادة النشر.'
+              : lang === 'en'
+                ? 'The Gemini API key on the server is invalid. Please update GEMINI_API_KEY and redeploy.'
+                : 'সার্ভারে দেওয়া ভয়েস API কী (GEMINI_API_KEY) সঠিক নয় বা মেয়াদ শেষ। Vercel-এ সঠিক কী বসিয়ে Redeploy করুন।',
+          );
+        }
+        if (data.code === 'PERMISSION_DENIED') {
+          throw new Error(
+            lang === 'ar'
+              ? 'مفتاح الصوت لا يملك الصلاحية المطلوبة.'
+              : lang === 'en'
+                ? 'Voice API key does not have permission for this request.'
+                : 'ভয়েস API কী-তে অনুমতি নেই। সঠিক কী ব্যবহার করে আবার Redeploy করুন।',
+          );
+        }
+        if (data.code === 'RESOURCE_EXHAUSTED') {
+          throw new Error(
+            lang === 'ar'
+              ? 'تم بلوغ حد الاستخدام المؤقت لتوليد الصوت. حاول بعد قليل.'
+              : lang === 'en'
+                ? 'Voice generation quota reached. Please try again shortly.'
+                : 'ভয়েস তৈরির সীমা আপাতত শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+          );
+        }
         throw new Error(
           data.error ||
             (lang === 'ar'

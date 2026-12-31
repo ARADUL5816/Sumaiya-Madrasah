@@ -53,7 +53,7 @@ let cachedAudioAi: GoogleGenAI | null = null;
 let cachedKey = '';
 
 function getAudioAiClient(): GoogleGenAI | null {
-  const key = process.env.GEMINI_API_KEY?.trim() ?? '';
+  const key = (process.env.GEMINI_API_KEY ?? '').trim().replace(/^["']+|["']+$/g, '');
   if (!key) return null;
   if (cachedAudioAi && cachedKey === key) return cachedAudioAi;
   cachedKey = key;
@@ -208,36 +208,67 @@ export default async function handler(
       language: langKey,
     });
   } catch (err: unknown) {
-    const statusCandidate = Number(
-      (err as { status?: number; statusCode?: number })?.status ??
-        (err as { status?: number; statusCode?: number })?.statusCode ??
-        500,
-    );
+    const errObj = err as { status?: number; statusCode?: number; body?: unknown; message?: string };
+    const statusCandidate = Number(errObj?.status ?? errObj?.statusCode ?? 500);
     const httpStatus =
       Number.isInteger(statusCandidate) && statusCandidate >= 400 && statusCandidate < 600
         ? statusCandidate
         : 500;
     const rawMsg =
       err instanceof Error ? err.message : 'Unable to generate voice audio right now.';
-    console.error('[TTS API] Generation failed:', rawMsg);
+    const bodyText = typeof errObj?.body === 'string' ? errObj.body : '';
+    const combined = `${rawMsg}\n${bodyText}`;
+    console.error('[TTS API] Generation failed:', httpStatus, rawMsg);
 
-    if (httpStatus === 401 || httpStatus === 403) {
+    if (
+      /API_KEY_INVALID|API key not valid|API key expired|INVALID_API_KEY/i.test(combined)
+    ) {
+      res.status(400).json({
+        error: 'The configured Gemini API key is invalid. Please update GEMINI_API_KEY and redeploy.',
+        code: 'INVALID_API_KEY',
+      });
+      return;
+    }
+    if (httpStatus === 401 || httpStatus === 403 || /PERMISSION_DENIED/i.test(combined)) {
       res.status(httpStatus).json({
-        error: 'Voice API key permission error. Please check Settings > Secrets.',
+        error: 'Voice API key permission error. Please check GEMINI_API_KEY settings.',
         code: 'PERMISSION_DENIED',
       });
       return;
     }
-    if (httpStatus === 429) {
+    if (httpStatus === 429 || /RESOURCE_EXHAUSTED/i.test(combined)) {
       res.status(429).json({
         error: 'Voice generation quota reached. Please try again shortly.',
         code: 'RESOURCE_EXHAUSTED',
       });
       return;
     }
+    if (httpStatus === 404 || /NOT_FOUND/i.test(combined)) {
+      res.status(404).json({
+        error: 'Voice model is temporarily unavailable.',
+        code: 'MODEL_NOT_FOUND',
+      });
+      return;
+    }
+
+    // Safely extract a short upstream reason if it is a 400 argument error (no keys/secrets).
+    let safeReason = '';
+    if (httpStatus === 400 && bodyText) {
+      try {
+        const parsed: unknown = JSON.parse(bodyText);
+        const first = Array.isArray(parsed) ? parsed[0] : parsed;
+        const msg = (first as { error?: { message?: unknown } })?.error?.message;
+        if (typeof msg === 'string' && msg.length <= 160 && !/AIza|sk-|key=/i.test(msg)) {
+          safeReason = msg;
+        }
+      } catch {
+        // Ignore non-JSON body
+      }
+    }
 
     res.status(httpStatus).json({
-      error: 'Unable to generate voice audio right now. Please try again.',
+      error: safeReason || 'Unable to generate voice audio right now. Please try again.',
+      code: httpStatus === 400 ? 'INVALID_REQUEST' : 'TTS_ERROR',
     });
   }
 }
