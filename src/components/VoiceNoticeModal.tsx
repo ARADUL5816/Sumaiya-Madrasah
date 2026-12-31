@@ -853,6 +853,11 @@ export const VoiceNoticeModal: React.FC<VoiceNoticeModalProps> = ({
                   placeholder={c.scriptPlaceholder}
                   className="w-full rounded-xl border border-[#CEE0DC] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#102A2A] focus:border-[#0F5C5C] focus:outline-none"
                 />
+                {speechLang === 'bn' && (
+                  <p className="mt-1 text-[11px] text-[#5B7777]">
+                    (রা.), (সা.), (আ.), তাং, নং, তারিখ, সময় ও টাকার চিহ্ন (৳) স্বয়ংক্রিয়ভাবে শুদ্ধ করে পড়া হবে।
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -9,19 +9,114 @@ const LANGUAGE_MAP: Record<SupportedLang, { code: string; style: string }> = {
   bn: {
     code: 'bn-BD',
     style:
-      'Speak in pure, standard, calm, dignified, and polite Bengali suitable for a respected Islamic Nurani Madrasah announcement to guardians. Use a measured pace, clear pronunciation, natural pauses, and warm respectful tone.',
+      'Read the provided Bengali text strictly word-for-word with zero omissions, skipped words, substitutions, or improvised additions. Use crisp, accurate, standard Bangladeshi Bengali (Shuddh Promito Bangla) pronunciation at a calm, measured, unhurried pace. Enunciate every syllable, vowel mark, conjunct consonant (juktakkhor), and Islamic Arabic term clearly and naturally, suitable for a respected Islamic Nurani Madrasah announcement to guardians.',
   },
   ar: {
     code: 'ar-SA',
     style:
-      'Speak in clear, classical, calm, dignified, and polite Modern Standard Arabic suitable for an Islamic madrasah announcement to parents. Maintain a measured pace and respectful tone.',
+      'Read the provided Arabic text strictly word-for-word with zero omissions or substitutions. Use clear, accurate, classical, dignified Modern Standard Arabic pronunciation at a calm, measured pace suitable for an Islamic madrasah announcement to parents.',
   },
   en: {
     code: 'en-US',
     style:
-      'Speak in clear, calm, polite, and dignified English suitable for a school announcement to parents. Maintain a measured pace and warm respectful tone.',
+      'Read the provided English text strictly word-for-word with zero omissions or substitutions. Use clear, accurate, calm, polite, and dignified English pronunciation at a measured pace suitable for a school announcement to parents.',
   },
 };
+
+const BN_MONTHS = [
+  'জানুয়ারি',
+  'ফেব্রুয়ারি',
+  'মার্চ',
+  'এপ্রিল',
+  'মে',
+  'জুন',
+  'জুলাই',
+  'আগস্ট',
+  'সেপ্টেম্বর',
+  'অক্টোবর',
+  'নভেম্বর',
+  'ডিসেম্বর',
+];
+
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+
+function toAsciiDigits(str: string): string {
+  return str.replace(/[০-৯]/g, (ch) => String(BN_DIGITS.indexOf(ch)));
+}
+
+function normalizeBengaliForSpeech(input: string): string {
+  let text = input;
+
+  text = text.replace(
+    /(সুমাইয়া|সুমাইয়া|ফাতেমা|ফাতিমা|খাদিজা|আয়েশা|আয়েশা|আয়েসা|মারিয়াম|মরিয়ম|হাফসা|জয়নব|যয়নব|আসমা)\s*\(\s*(?:রা\.?|রাঃ)\s*\)/g,
+    '$1 রাদিয়াল্লাহু আনহা',
+  );
+  text = text.replace(/\(\s*(?:রা\.?|রাঃ)\s*\)/g, ' রাদিয়াল্লাহু আনহু ');
+  text = text.replace(/\(\s*(?:সা\.?|সাঃ|স\.?|সঃ|দ\.)\s*\)/g, ' সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম ');
+  text = text.replace(/\(\s*(?:আ\.?|আঃ)\s*\)/g, ' আলাইহিস সালাম ');
+  text = text.replace(/\(\s*(?:রহ\.?|রহঃ)\s*\)/g, ' রাহিমাহুল্লাহ ');
+  text = text.replace(/\(\s*(?:হ\.?|হা\.)\s*\)/g, ' হাফিজাহুল্লাহ ');
+  text = text.replace(/(\s|^)রাঃ(?=\s|$|[।,!?.])/g, '$1রাদিয়াল্লাহু আনহু');
+  text = text.replace(/(\s|^)সাঃ(?=\s|$|[।,!?.])/g, '$1সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম');
+  text = text.replace(/(\s|^)আঃ(?=\s|$|[।,!?.])/g, '$1আলাইহিস সালাম');
+  text = text.replace(/(\s|^)রহঃ(?=\s|$|[।,!?.])/g, '$1রাহিমাহুল্লাহ');
+
+  text = text.replace(/(?:মোবা\.|মোবা:|মোবাইল\.?)/g, 'মোবাইল নম্বর');
+  text = text.replace(/(\s|^)তাং[:.\s]*(?=[০-৯0-9])/g, '$1তারিখ ');
+  text = text.replace(/(\s|^)নং\.?(?=\s|$|[।,!?])/g, '$1নম্বর');
+  text = text.replace(/(\s|^)ডা\.(?=\s|$)/g, '$1ডাক্তার ');
+  text = text.replace(/(\s|^)ড\.(?=\s|$)/g, '$1ডক্টর ');
+  text = text.replace(/(\s|^)ইং\.(?=\s|$|[।,!?])/g, '$1ইংরেজি');
+  text = text.replace(/(\s|^)হি\.(?=\s|$|[।,!?])/g, '$1হিজরি');
+  text = text.replace(/(\s|^)প্র\.(?=\s|$)/g, '$1প্রফেসর ');
+
+  text = text.replace(/৳\s*([০-৯0-9][০-৯0-9,]*)/g, '$1 টাকা');
+  text = text.replace(/টাকা\s+টাকা/g, 'টাকা');
+
+  text = text.replace(
+    /([০-৯0-9]{1,2})\s*[\/\-]\s*([০-৯0-9]{1,2})\s*[\/\-]\s*([০-৯0-9]{2,4})/g,
+    (match, d, m, y) => {
+      const day = Number(toAsciiDigits(d));
+      const month = Number(toAsciiDigits(m));
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+        return `${d} ${BN_MONTHS[month - 1]} ${y}`;
+      }
+      return match;
+    },
+  );
+
+  text = text.replace(
+    /([০-৯0-9]{1,2})\s*:\s*([০-৯0-9]{2})(?!\s*(?:মিনিট|মি\.|ঘণ্টা))/g,
+    (_m, h, min) => {
+      const minNum = Number(toAsciiDigits(min));
+      if (minNum === 0) return `${h}টা`;
+      return `${h}টা ${min} মিনিট`;
+    },
+  );
+
+  text = text
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => (/[।.!?ঃ:;—]$/.test(line) ? line : `${line}।`))
+    .join(' ');
+
+  text = text.replace(/\(\s*\)/g, '');
+  text = text.replace(/\.{2,}/g, '।');
+  text = text.replace(/\s+([।,!?.])/g, '$1');
+  text = text.replace(/\s{2,}/g, ' ').trim();
+
+  return text;
+}
+
+function normalizeTextForSpeech(input: string, lang: SupportedLang): string {
+  if (lang === 'bn') return normalizeBengaliForSpeech(input);
+  return input
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ');
+}
 
 const MAX_TEXT_LENGTH = 2500;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -145,32 +240,49 @@ export async function handleTtsRequest(
   const langKey: SupportedLang = rawLang === 'ar' || rawLang === 'en' ? rawLang : 'bn';
   const langMeta = LANGUAGE_MAP[langKey];
 
+  const spokenText = normalizeTextForSpeech(rawText, langKey);
+
   try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: rawText,
-          annotations: [
+    const createSpeech = (modelName: string) =>
+      audioAi.interactions.create({
+        model: modelName,
+        input: [
+          {
+            type: 'text',
+            text: spokenText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: langMeta.style,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
             {
-              type: 'speech_metadata',
-              style: langMeta.style,
+              language: langMeta.code,
+              voice,
             },
           ],
         },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: langMeta.code,
-            voice,
-          },
-        ],
-      },
-      store: false,
-    });
+        store: false,
+      });
+
+    let interaction;
+    try {
+      interaction = await createSpeech('gemini-3.8-flash-tts');
+    } catch (primaryErr: unknown) {
+      const pErr = primaryErr as { status?: number; statusCode?: number; body?: unknown };
+      const pStatus = Number(pErr?.status ?? pErr?.statusCode ?? 0);
+      const pBody = typeof pErr?.body === 'string' ? pErr.body : '';
+      if (pStatus === 404 || /NOT_FOUND/i.test(pBody)) {
+        interaction = await createSpeech('gemini-3.8-flash-lite-tts');
+      } else {
+        throw primaryErr;
+      }
+    }
 
     const audio = interaction.output_audio;
     if (!audio?.data) {
