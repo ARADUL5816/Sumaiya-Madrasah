@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { handleTtsRequest } from './server/ttsHandler.ts';
+import { handleQuestionPaperRequest } from './server/questionPaperHandler.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,11 @@ const isProd = process.env.NODE_ENV === 'production';
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
+
+  app.post('/api/question-paper', express.json({ limit: '24mb' }), async (req, res) => {
+    await handleQuestionPaperRequest(req, res);
+  });
+
   app.use(express.json({ limit: '64kb' }));
 
   app.post('/api/tts', async (req, res) => {

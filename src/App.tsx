@@ -130,6 +130,7 @@ import { AccountsView } from './components/AccountsView';
 import { StaffView } from './components/StaffView';
 import { ReportsView } from './components/ReportsView';
 import { QrAttendanceView, type QrSubTab } from './components/QrAttendanceView';
+import { QuestionPaperView } from './components/QuestionPaperView';
 import type { QrScanCommitOutcome } from './components/QrScannerPanel';
 import {
   buildAuditLog,
@@ -1580,6 +1581,17 @@ export default function App() {
             onRevokeReissue={handleRevokeReissueQrToken}
             onUpdateStudentPhoto={handleUpdateStudentPhoto}
             onSaveShiftConfig={handleSaveQrShiftConfig}
+            onBack={() => setMenuView('root')}
+          />
+        )}
+
+        {activeTab === 'menu' && menuView === 'questionPaper' && (
+          <QuestionPaperView
+            lang={lang}
+            t={t}
+            profile={profile}
+            userRole={userRole}
+            username={session.username}
             onBack={() => setMenuView('root')}
           />
         )}

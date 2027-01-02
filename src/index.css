@@ -10,6 +10,22 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Adorsho Lipi";
+  src: url("/fonts/adorsho-lipi-v1.0.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "AdorshoLipi";
+  src: url("/fonts/adorsho-lipi-v1.0.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --color-brand: #0F5C5C;
   --color-brand-dark: #0A4343;
@@ -67,6 +83,18 @@
 
 .font-arabic-display {
   font-family: var(--font-ar-serif);
+}
+
+.id-card-font-bn {
+  font-family: "Adorsho Lipi", "AdorshoLipi", "Hind Siliguri", "Kalpurush", "Montserrat", sans-serif;
+}
+
+.id-card-font-en {
+  font-family: "Montserrat", "Hind Siliguri", "Adorsho Lipi", sans-serif;
+}
+
+.id-card-font-ar {
+  font-family: "Amiri", "Cairo", "Hind Siliguri", sans-serif;
 }
 
 .pb-safe {

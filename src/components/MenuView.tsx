@@ -17,10 +17,12 @@ import {
   CalendarCheck,
   HardDrive,
   QrCode,
+  Sparkles,
 } from 'lucide-react';
 import type { Language, MadrasahProfile, MenuView, TabId, UserRole } from '../types';
 import { toLocaleDigits, type TranslationDict } from '../i18n';
 import { getQrStrings } from '../i18n/qrStrings';
+import { getQpStrings } from '../i18n/questionPaperStrings';
 import { EmblemImage } from './EmblemImage';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PWAInstallButton } from './PWAInstallBanner';
@@ -85,6 +87,7 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
   const viewOnlyTag =
     lang === 'bn' ? 'শুধু দেখার জন্য' : lang === 'ar' ? 'للعرض فقط' : 'View only';
   const qs = getQrStrings(lang);
+  const qp = getQpStrings(lang);
 
   return (
     <div className="animate-fade-up space-y-3.5 pb-6">
@@ -247,6 +250,26 @@ export const MenuRootView: React.FC<MenuRootViewProps> = ({
                 </p>
                 <p className="text-xs text-[#4D6A6A] truncate">
                   {t.menu.examsDesc} · {toLocaleDigits(examCount, lang)}
+                  {isAccountant && ` · ${viewOnlyTag}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className={`h-4.5 w-4.5 shrink-0 text-[#8CA8A8] ${lang === 'ar' ? 'rotate-180' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenSubView('questionPaper')}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[#F7FBFA]"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F5C5C] to-[#1A7A7A] text-white">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#102A2A]">{qp.menuTitle}</p>
+                <p className="text-xs text-[#4D6A6A] truncate">
+                  {qp.menuDesc}
                   {isAccountant && ` · ${viewOnlyTag}`}
                 </p>
               </div>

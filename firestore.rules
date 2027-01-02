@@ -181,11 +181,11 @@ service cloud.firestore {
       allow delete: if isAllowedClient();
     }
 
-    // 11. Settings (profile, sync metadata, QR shift config, and salted PBKDF2-SHA256 auth hashes — NEVER plaintext passwords)
+    // 11. Settings (profile, sync metadata, QR shift config, QP config, and salted PBKDF2-SHA256 auth hashes — NEVER plaintext passwords)
     match /settings/{docId} {
-      allow read: if isAllowedClient() && docId in ['profile', 'meta', 'auth', 'qrConfig'];
+      allow read: if isAllowedClient() && docId in ['profile', 'meta', 'auth', 'qrConfig', 'qpConfig'];
       allow create, update: if isAllowedClient() && (
-        (docId in ['profile', 'meta', 'qrConfig']
+        (docId in ['profile', 'meta', 'qrConfig', 'qpConfig']
           && request.resource.data is map
           && request.resource.data.size() <= 30)
         || (docId == 'auth'
@@ -250,6 +250,65 @@ service cloud.firestore {
         && isShortString(request.resource.data.deviceInfo, 120)
         && isShortString(request.resource.data.timestamp, 40);
       allow update, delete: if false;
+    }
+
+    // 15. Question Paper Verified OCR Textbook Pages (text-only; images never stored in Firestore)
+    match /qpSources/{sourceId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && request.resource.data.keys().hasAll(['id', 'classId', 'subject', 'chapter', 'extractedText', 'verifiedByTeacher', 'createdBy', 'updatedAt'])
+        && isShortString(request.resource.data.id, 100)
+        && request.resource.data.classId in ['play', 'nursery', 'nurani1', 'nurani2', 'nurani3', 'class4', 'class5', 'hifz']
+        && isShortString(request.resource.data.subject, 120)
+        && isShortString(request.resource.data.chapter, 180)
+        && isShortString(request.resource.data.extractedText, 60000)
+        && request.resource.data.verifiedByTeacher is bool
+        && isShortString(request.resource.data.createdBy, 100)
+        && isShortString(request.resource.data.updatedAt, 40);
+      allow delete: if isAllowedClient();
+    }
+
+    // 16. Reference Exam Paper Templates
+    match /qpTemplates/{templateId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && request.resource.data.keys().hasAll(['id', 'title', 'classId', 'subject', 'totalMarks', 'sections', 'createdBy', 'updatedAt'])
+        && isShortString(request.resource.data.id, 100)
+        && isShortString(request.resource.data.title, 200)
+        && request.resource.data.classId in ['play', 'nursery', 'nurani1', 'nurani2', 'nurani3', 'class4', 'class5', 'hifz']
+        && isShortString(request.resource.data.subject, 120)
+        && isNonNegNumber(request.resource.data.totalMarks)
+        && request.resource.data.sections is list
+        && request.resource.data.sections.size() <= 30;
+      allow delete: if isAllowedClient();
+    }
+
+    // 17. Reusable Question Bank
+    match /qpQuestionBank/{questionId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && request.resource.data.keys().hasAll(['id', 'type', 'questionText', 'answer', 'marks', 'difficulty', 'qualityStatus'])
+        && isShortString(request.resource.data.id, 100)
+        && isShortString(request.resource.data.questionText, 4000)
+        && isShortString(request.resource.data.answer, 4000)
+        && isNonNegNumber(request.resource.data.marks)
+        && request.resource.data.difficulty in ['easy', 'medium', 'hard']
+        && request.resource.data.qualityStatus in ['verified', 'needs_review', 'source_missing'];
+      allow delete: if isAllowedClient();
+    }
+
+    // 18. Question Papers (Draft / Approved / Final + compact revision log)
+    match /qpPapers/{paperId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && request.resource.data.keys().hasAll(['id', 'title', 'syllabus', 'questions', 'status', 'computedTotalMarks', 'createdBy', 'updatedAt'])
+        && isShortString(request.resource.data.id, 100)
+        && isShortString(request.resource.data.title, 220)
+        && request.resource.data.status in ['draft', 'approved', 'final']
+        && isNonNegNumber(request.resource.data.computedTotalMarks)
+        && request.resource.data.questions is list
+        && request.resource.data.questions.size() <= 150;
+      allow delete: if isAllowedClient();
     }
 
     // Deny all other paths by default
