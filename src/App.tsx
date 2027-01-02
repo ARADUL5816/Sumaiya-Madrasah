@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Home, CalendarCheck, Receipt, LayoutGrid, Wallet, FileSpreadsheet } from 'lucide-react';
 import type {
   AccountEntry,
+  AttendanceAuditLog,
   AttendanceMap,
   AttendanceStatus,
   AuthSession,
@@ -19,11 +20,17 @@ import type {
   MadrasahProfile,
   MenuView,
   Notice,
+  OfflineScanQueueItem,
+  QrAttendanceRecord,
+  QrAttendanceSource,
+  QrShiftConfig,
   RoleCredentialsMap,
   SalaryPayment,
+  ShiftId,
   StaffAttendanceMap,
   StaffMember,
   Student,
+  StudentQrToken,
   TabId,
   UserRole,
 } from './types';
@@ -40,6 +47,10 @@ import {
   loadNotices,
   loadPayments,
   loadProfile,
+  loadQrAuditLogs,
+  loadQrRecords,
+  loadQrShiftConfig,
+  loadQrTokens,
   loadSalaryPayments,
   loadSession,
   loadStaff,
@@ -56,6 +67,10 @@ import {
   saveNotices,
   savePayments,
   saveProfile,
+  saveQrAuditLogs,
+  saveQrRecords,
+  saveQrShiftConfig,
+  saveQrTokens,
   saveSalaryPayments,
   saveSession,
   saveStaff,
@@ -114,6 +129,27 @@ import { ExamsView } from './components/ExamsView';
 import { AccountsView } from './components/AccountsView';
 import { StaffView } from './components/StaffView';
 import { ReportsView } from './components/ReportsView';
+import { QrAttendanceView, type QrSubTab } from './components/QrAttendanceView';
+import type { QrScanCommitOutcome } from './components/QrScannerPanel';
+import {
+  buildAuditLog,
+  buildQrRecordId,
+  createDeviceLabel,
+  enqueueOfflineScan,
+  getActiveTokenForStudent,
+  issueTokenForStudent,
+  loadOfflineScanQueue,
+  removeOfflineScanByRecordId,
+  saveOfflineScanQueue,
+} from './utils/qrAttendance';
+import {
+  cloudCommitQrScan,
+  cloudSaveBulkQrTokens,
+  cloudSaveQrShiftConfig,
+  cloudSaveQrTokenUpdate,
+  fetchQrDataFromCloud,
+  subscribeToQrCloudData,
+} from './utils/qrCloudSync';
 
 export default function App() {
   const [lang, setLang] = useState<Language>(() => loadLanguage());
@@ -133,6 +169,20 @@ export default function App() {
   const [staff, setStaff] = useState<StaffMember[]>(() => loadStaff());
   const [staffAttendance, setStaffAttendance] = useState<StaffAttendanceMap>(() => loadStaffAttendance());
   const [salaryPayments, setSalaryPayments] = useState<SalaryPayment[]>(() => loadSalaryPayments());
+
+  // QR Code Attendance System state (persisted locally + synced cleanly to Firestore)
+  const [qrTokens, setQrTokens] = useState<Record<string, StudentQrToken>>(() => loadQrTokens());
+  const [qrRecords, setQrRecords] = useState<Record<string, QrAttendanceRecord>>(() => loadQrRecords());
+  const [qrAuditLogs, setQrAuditLogs] = useState<AttendanceAuditLog[]>(() => loadQrAuditLogs());
+  const [qrShiftConfig, setQrShiftConfig] = useState<QrShiftConfig>(() => loadQrShiftConfig());
+  const [offlineScanQueue, setOfflineScanQueue] = useState<OfflineScanQueueItem[]>(() => loadOfflineScanQueue());
+  const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [syncingQrQueue, setSyncingQrQueue] = useState(false);
+  const [qrRulesPending, setQrRulesPending] = useState(false);
+  const [qrInitialSubTab, setQrInitialSubTab] = useState<QrSubTab>('dashboard');
+  const qrLiveUnsubRef = React.useRef<(() => void) | null>(null);
+  const offlineQueueRef = React.useRef<OfflineScanQueueItem[]>(offlineScanQueue);
+  offlineQueueRef.current = offlineScanQueue;
 
   // Hybrid Firestore Sync state
   const [syncState, setSyncState] = useState<SyncState>(() =>
@@ -444,14 +494,119 @@ export default function App() {
     return summary;
   }, [attachLiveListeners, handleCloudError, session?.role]);
 
+  // Flush queued offline QR scans idempotently using deterministic record IDs
+  const handleFlushOfflineQueue = React.useCallback(async () => {
+    if (!navigator.onLine || offlineQueueRef.current.length === 0) return;
+    setSyncingQrQueue(true);
+    try {
+      let currentQueue = [...offlineQueueRef.current];
+      for (const item of [...currentQueue]) {
+        const allowOverwrite = item.auditLog.action === 'manual_update';
+        const res = await cloudCommitQrScan(item.record, item.auditLog, allowOverwrite);
+        if (res.outcome === 'created' || res.outcome === 'updated' || res.outcome === 'duplicate') {
+          currentQueue = removeOfflineScanByRecordId(currentQueue, item.record.id);
+          saveOfflineScanQueue(currentQueue);
+          setOfflineScanQueue(currentQueue);
+          if (res.outcome === 'duplicate') {
+            setQrRecords((prev) => {
+              const merged = { ...prev, [res.existing.id]: res.existing };
+              saveQrRecords(merged);
+              return merged;
+            });
+          }
+        } else if (res.outcome === 'permission_denied') {
+          setQrRulesPending(true);
+          break;
+        } else if (res.outcome === 'offline') {
+          break;
+        }
+      }
+    } finally {
+      setSyncingQrQueue(false);
+    }
+  }, []);
+
   // Initial background sync from Firestore (after instant LocalStorage boot) + online/offline monitoring
   useEffect(() => {
     void runCloudSync();
 
+    // Non-blocking QR cloud fetch & live subscription (graceful when rules not updated yet)
+    void fetchQrDataFromCloud().then((res) => {
+      setQrRulesPending(res.rulesPending);
+      if (res.tokens && Object.keys(res.tokens).length > 0) {
+        setQrTokens((prev) => {
+          const merged = { ...prev, ...res.tokens };
+          saveQrTokens(merged);
+          return merged;
+        });
+      }
+      if (res.records && Object.keys(res.records).length > 0) {
+        setQrRecords((prev) => {
+          const merged = { ...prev, ...res.records };
+          saveQrRecords(merged);
+          return merged;
+        });
+      }
+      if (res.logs && res.logs.length > 0) {
+        setQrAuditLogs((prev) => {
+          const map = new Map<string, AttendanceAuditLog>();
+          for (const l of [...res.logs!, ...prev]) map.set(l.id, l);
+          const merged = Array.from(map.values())
+            .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+            .slice(0, 500);
+          saveQrAuditLogs(merged);
+          return merged;
+        });
+      }
+      if (res.shiftConfig) {
+        setQrShiftConfig(res.shiftConfig);
+        saveQrShiftConfig(res.shiftConfig);
+      }
+      if (!res.rulesPending && navigator.onLine) {
+        void handleFlushOfflineQueue();
+      }
+    });
+
+    qrLiveUnsubRef.current = subscribeToQrCloudData({
+      onTokens: (cloudMap) => {
+        setQrTokens((prev) => {
+          const merged = { ...prev, ...cloudMap };
+          saveQrTokens(merged);
+          return merged;
+        });
+      },
+      onRecords: (cloudMap) => {
+        setQrRecords((prev) => {
+          const merged = { ...prev, ...cloudMap };
+          saveQrRecords(merged);
+          return merged;
+        });
+      },
+      onAuditLogs: (cloudLogs) => {
+        setQrAuditLogs((prev) => {
+          const map = new Map<string, AttendanceAuditLog>();
+          for (const l of [...cloudLogs, ...prev]) map.set(l.id, l);
+          const merged = Array.from(map.values())
+            .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+            .slice(0, 500);
+          saveQrAuditLogs(merged);
+          return merged;
+        });
+      },
+      onShiftConfig: (cfg) => {
+        setQrShiftConfig(cfg);
+        saveQrShiftConfig(cfg);
+      },
+      onRulesPending: setQrRulesPending,
+    });
+
     const handleOnline = () => {
+      setIsOnline(true);
       void runCloudSync();
+      void handleFlushOfflineQueue();
     };
     const handleOffline = () => {
+      setIsOnline(false);
       setSyncState('offline');
       setSyncErrorKind('offline');
     };
@@ -465,8 +620,12 @@ export default function App() {
         liveUnsubRef.current();
         liveUnsubRef.current = null;
       }
+      if (qrLiveUnsubRef.current) {
+        qrLiveUnsubRef.current();
+        qrLiveUnsubRef.current = null;
+      }
     };
-  }, [runCloudSync]);
+  }, [runCloudSync, handleFlushOfflineQueue]);
 
   // Keep non-admin users off the admin-only home dashboard tab
   useEffect(() => {
@@ -567,16 +726,42 @@ export default function App() {
 
   const handleAddStudent = (data: Omit<Student, 'id'>) => {
     if (session?.role !== 'admin') return;
-    const newStudent: Student = {
+    const baseStudent: Student = {
       ...data,
       id: createDocId('st'),
     };
+    // Auto-issue a unique cryptographically random QR token (no PII inside token)
+    const deviceInfo = createDeviceLabel();
+    const { newToken, logs } = issueTokenForStudent({
+      student: baseStudent,
+      existingTokens: qrTokens,
+      actorUsername: session.username,
+      actorRole: session.role,
+      deviceInfo,
+      revokeExisting: false,
+    });
+    const newStudent: Student = {
+      ...baseStudent,
+      qrToken: newToken.token,
+      qrIssuedAt: newToken.issuedAt,
+      qrVersion: newToken.version,
+    };
+    const nextTokens = { ...qrTokens, [newToken.token]: newToken };
+    const nextLogs = [...logs, ...qrAuditLogs].slice(0, 500);
+    setQrTokens(nextTokens);
+    saveQrTokens(nextTokens);
+    setQrAuditLogs(nextLogs);
+    saveQrAuditLogs(nextLogs);
+
     const next = [...students, newStudent];
     setStudents(next);
     saveStudents(next);
     setStudentsOpenAdd(false);
     markWriteStarted();
     void cloudSaveStudent(newStudent, cloudWriteCallbacks);
+    void cloudSaveQrTokenUpdate({ newToken, revokedTokens: [], logs, studentId: newStudent.id }).then((r) => {
+      if (r.permissionDenied) setQrRulesPending(true);
+    });
   };
 
   const handleUpdateStudent = (updated: Student) => {
@@ -902,6 +1087,227 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  const openQrAttendance = (subTab: QrSubTab = 'dashboard') => {
+    setQrInitialSubTab(subTab);
+    setActiveTab('menu');
+    setMenuView('qr');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  // QR Attendance System Handlers
+  const handleQrScanCommit = async (params: {
+    student: Student;
+    shift: ShiftId;
+    date: string;
+    status: AttendanceStatus;
+    source: QrAttendanceSource;
+    tokenUsed?: string;
+    allowOverwrite?: boolean;
+  }): Promise<QrScanCommitOutcome> => {
+    if (!session || (session.role !== 'admin' && session.role !== 'teacher')) {
+      throw new Error('Unauthorized role');
+    }
+
+    const recordId = buildQrRecordId(params.date, params.shift, params.student.id);
+    const existingLocal = qrRecords[recordId];
+    if (existingLocal && !params.allowOverwrite) {
+      return { kind: 'duplicate', record: existingLocal, existing: existingLocal };
+    }
+
+    const now = new Date().toISOString();
+    const deviceInfo = createDeviceLabel();
+    const nextRecord: QrAttendanceRecord = {
+      id: recordId,
+      studentId: params.student.id,
+      classId: params.student.classId,
+      shift: params.shift,
+      date: params.date,
+      status: params.status,
+      source: params.source,
+      scannedAt: existingLocal && params.allowOverwrite ? existingLocal.scannedAt : now,
+      recordedBy: session.username,
+      recordedByRole: session.role,
+      deviceInfo,
+      ...(params.tokenUsed ? { tokenUsed: params.tokenUsed } : {}),
+      updatedAt: now,
+    };
+
+    const auditLog = buildAuditLog({
+      recordId,
+      studentId: params.student.id,
+      date: params.date,
+      shift: params.shift,
+      action: existingLocal || params.source === 'manual' ? 'manual_update' : 'scan_create',
+      previousStatus: existingLocal?.status,
+      newStatus: params.status,
+      source: params.source,
+      actorUsername: session.username,
+      actorRole: session.role,
+      deviceInfo,
+    });
+
+    const applyLocally = (rec: QrAttendanceRecord, log: AttendanceAuditLog | null) => {
+      setQrRecords((prev) => {
+        const next = { ...prev, [rec.id]: rec };
+        saveQrRecords(next);
+        return next;
+      });
+      if (log) {
+        setQrAuditLogs((prev) => {
+          const next = [log, ...prev].slice(0, 500);
+          saveQrAuditLogs(next);
+          return next;
+        });
+      }
+      // Mirror into legacy attendance map so Home KPI ring & Reports stay 100% synced
+      setAttendance((prev) => {
+        const mergedDay = { ...(prev[rec.date] ?? {}), [rec.studentId]: rec.status };
+        const next = { ...prev, [rec.date]: mergedDay };
+        saveAttendance(next);
+        return next;
+      });
+    };
+
+    if (!navigator.onLine) {
+      applyLocally(nextRecord, auditLog);
+      const nextQueue = enqueueOfflineScan(offlineScanQueue, {
+        record: nextRecord,
+        auditLog,
+        queuedAt: now,
+        attempts: 0,
+      });
+      setOfflineScanQueue(nextQueue);
+      saveOfflineScanQueue(nextQueue);
+      return { kind: 'queued_offline', record: nextRecord };
+    }
+
+    const cloudRes = await cloudCommitQrScan(nextRecord, auditLog, Boolean(params.allowOverwrite));
+    if (cloudRes.outcome === 'duplicate') {
+      applyLocally(cloudRes.existing, null);
+      return { kind: 'duplicate', record: cloudRes.existing, existing: cloudRes.existing };
+    }
+    if (cloudRes.outcome === 'offline') {
+      applyLocally(nextRecord, auditLog);
+      const nextQueue = enqueueOfflineScan(offlineScanQueue, {
+        record: nextRecord,
+        auditLog,
+        queuedAt: now,
+        attempts: 0,
+      });
+      setOfflineScanQueue(nextQueue);
+      saveOfflineScanQueue(nextQueue);
+      return { kind: 'queued_offline', record: nextRecord };
+    }
+    if (cloudRes.outcome === 'permission_denied') {
+      setQrRulesPending(true);
+      applyLocally(nextRecord, auditLog);
+      // Still sync legacy daily attendance document which existing rules allow
+      void cloudSaveDayAttendance(params.date, { [params.student.id]: params.status }, cloudWriteCallbacks);
+      return { kind: existingLocal ? 'updated' : 'created', record: nextRecord };
+    }
+
+    applyLocally(nextRecord, auditLog);
+    return { kind: existingLocal ? 'updated' : 'created', record: nextRecord };
+  };
+
+  const handleGenerateMissingQrTokens = () => {
+    if (!session || session.role !== 'admin') return;
+    const deviceInfo = createDeviceLabel();
+    const workingTokens = { ...qrTokens };
+    const createdTokens: StudentQrToken[] = [];
+    const createdLogs: AttendanceAuditLog[] = [];
+    const updatedStudents = students.map((st) => {
+      if (getActiveTokenForStudent(st.id, workingTokens)) return st;
+      const { newToken, logs } = issueTokenForStudent({
+        student: st,
+        existingTokens: workingTokens,
+        actorUsername: session.username,
+        actorRole: session.role,
+        deviceInfo,
+        revokeExisting: false,
+      });
+      workingTokens[newToken.token] = newToken;
+      createdTokens.push(newToken);
+      createdLogs.push(...logs);
+      return {
+        ...st,
+        qrToken: newToken.token,
+        qrIssuedAt: newToken.issuedAt,
+        qrVersion: newToken.version,
+      };
+    });
+
+    if (createdTokens.length === 0) return;
+    setQrTokens(workingTokens);
+    saveQrTokens(workingTokens);
+    const nextLogs = [...createdLogs, ...qrAuditLogs].slice(0, 500);
+    setQrAuditLogs(nextLogs);
+    saveQrAuditLogs(nextLogs);
+    setStudents(updatedStudents);
+    saveStudents(updatedStudents);
+
+    void cloudSaveBulkQrTokens(createdTokens, createdLogs).then((r) => {
+      if (r.permissionDenied) setQrRulesPending(true);
+    });
+  };
+
+  const handleRevokeReissueQrToken = (student: Student) => {
+    if (!session || session.role !== 'admin') return;
+    const deviceInfo = createDeviceLabel();
+    const { newToken, revokedTokens, logs } = issueTokenForStudent({
+      student,
+      existingTokens: qrTokens,
+      actorUsername: session.username,
+      actorRole: session.role,
+      deviceInfo,
+      revokeExisting: true,
+    });
+
+    const nextTokens = { ...qrTokens };
+    for (const rev of revokedTokens) nextTokens[rev.token] = rev;
+    nextTokens[newToken.token] = newToken;
+
+    const nextLogs = [...logs, ...qrAuditLogs].slice(0, 500);
+    const updatedStudent: Student = {
+      ...student,
+      qrToken: newToken.token,
+      qrIssuedAt: newToken.issuedAt,
+      qrVersion: newToken.version,
+    };
+
+    setQrTokens(nextTokens);
+    saveQrTokens(nextTokens);
+    setQrAuditLogs(nextLogs);
+    saveQrAuditLogs(nextLogs);
+    const nextStudents = students.map((s) => (s.id === student.id ? updatedStudent : s));
+    setStudents(nextStudents);
+    saveStudents(nextStudents);
+
+    void cloudSaveQrTokenUpdate({
+      newToken,
+      revokedTokens,
+      logs,
+      studentId: student.id,
+    }).then((r) => {
+      if (r.permissionDenied) setQrRulesPending(true);
+    });
+  };
+
+  const handleUpdateStudentPhoto = (student: Student, photoDataUrl?: string) => {
+    if (!session || session.role !== 'admin') return;
+    const updated: Student = { ...student, photoDataUrl };
+    handleUpdateStudent(updated);
+  };
+
+  const handleSaveQrShiftConfig = (cfg: QrShiftConfig) => {
+    if (!session || session.role !== 'admin') return;
+    setQrShiftConfig(cfg);
+    saveQrShiftConfig(cfg);
+    void cloudSaveQrShiftConfig(cfg).then((r) => {
+      if (r.permissionDenied) setQrRulesPending(true);
+    });
+  };
+
   if (!session) {
     return (
       <>
@@ -1105,6 +1511,7 @@ export default function App() {
             students={students}
             attendance={attendance}
             onSaveDayClass={handleSaveDayAttendance}
+            onOpenQr={openQrAttendance}
             readOnly={!canEditAttendance}
           />
         )}
@@ -1140,6 +1547,7 @@ export default function App() {
             username={session.username}
             onOpenSubView={(v) => {
               setStudentsOpenAdd(false);
+              if (v === 'qr') setQrInitialSubTab('dashboard');
               setMenuView(v);
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
@@ -1147,6 +1555,32 @@ export default function App() {
             onResetDemoData={handleResetDemo}
             onLockApp={handleLockApp}
             onLogout={handleLogout}
+          />
+        )}
+
+        {activeTab === 'menu' && menuView === 'qr' && (
+          <QrAttendanceView
+            lang={lang}
+            t={t}
+            profile={profile}
+            userRole={userRole}
+            students={students}
+            tokens={qrTokens}
+            records={qrRecords}
+            auditLogs={qrAuditLogs}
+            shiftConfig={qrShiftConfig}
+            offlineQueue={offlineScanQueue}
+            isOnline={isOnline}
+            syncingQueue={syncingQrQueue}
+            qrRulesPending={qrRulesPending}
+            initialSubTab={qrInitialSubTab}
+            onScanCommit={handleQrScanCommit}
+            onFlushOfflineQueue={handleFlushOfflineQueue}
+            onGenerateMissingTokens={handleGenerateMissingQrTokens}
+            onRevokeReissue={handleRevokeReissueQrToken}
+            onUpdateStudentPhoto={handleUpdateStudentPhoto}
+            onSaveShiftConfig={handleSaveQrShiftConfig}
+            onBack={() => setMenuView('root')}
           />
         )}
 
@@ -1228,6 +1662,7 @@ export default function App() {
             onUpdateStudent={handleUpdateStudent}
             onDeleteStudent={handleDeleteStudent}
             onCollectFeeForStudent={(studentId) => openFeesFromAnywhere('collect', studentId)}
+            onOpenQrCards={() => openQrAttendance('cards')}
             onBack={() => {
               setStudentsOpenAdd(false);
               setMenuView('root');

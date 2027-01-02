@@ -2,7 +2,7 @@ export type Language = 'bn' | 'ar' | 'en';
 
 export type TabId = 'home' | 'attendance' | 'fees' | 'menu';
 
-export type MenuView = 'root' | 'students' | 'staff' | 'exams' | 'accounts' | 'reports' | 'notices' | 'settings' | 'backup';
+export type MenuView = 'root' | 'qr' | 'students' | 'staff' | 'exams' | 'accounts' | 'reports' | 'notices' | 'settings' | 'backup';
 
 export type ClassId = 'play' | 'nursery' | 'nurani1' | 'nurani2' | 'nurani3' | 'class4' | 'class5' | 'hifz';
 
@@ -23,6 +23,12 @@ export interface Student {
   monthlyFee: number;
   admissionDate: string; // YYYY-MM-DD
   address?: string;
+  section?: string;
+  academicYear?: string;
+  photoDataUrl?: string;
+  qrToken?: string;
+  qrIssuedAt?: string;
+  qrVersion?: number;
 }
 
 export type AttendanceMap = Record<string, Record<string, AttendanceStatus>>;
@@ -149,5 +155,70 @@ export interface SalaryPayment {
   note?: string;
 }
 
+export type ShiftId = 'shift1' | 'shift2';
 
+export type QrAttendanceSource = 'gate' | 'classroom' | 'manual';
 
+export interface StudentQrToken {
+  token: string;
+  studentId: string;
+  status: 'active' | 'revoked';
+  version: number;
+  issuedAt: string;
+  issuedBy: string;
+  revokedAt?: string;
+  revokedBy?: string;
+}
+
+export interface QrAttendanceRecord {
+  id: string; // Deterministic: YYYY-MM-DD_shift1_studentId
+  studentId: string;
+  classId: ClassId;
+  shift: ShiftId;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  source: QrAttendanceSource;
+  scannedAt: string; // ISO timestamp
+  recordedBy: string;
+  recordedByRole: UserRole;
+  deviceInfo: string;
+  tokenUsed?: string;
+  updatedAt: string;
+}
+
+export type AttendanceAuditAction =
+  | 'scan_create'
+  | 'manual_update'
+  | 'token_issue'
+  | 'token_revoke';
+
+export interface AttendanceAuditLog {
+  id: string;
+  recordId: string;
+  studentId: string;
+  date: string; // YYYY-MM-DD
+  shift: ShiftId;
+  action: AttendanceAuditAction;
+  previousStatus?: AttendanceStatus;
+  newStatus?: AttendanceStatus;
+  source?: QrAttendanceSource;
+  actorUsername: string;
+  actorRole: UserRole;
+  deviceInfo: string;
+  timestamp: string;
+  note?: string;
+}
+
+export interface OfflineScanQueueItem {
+  record: QrAttendanceRecord;
+  auditLog: AttendanceAuditLog;
+  queuedAt: string;
+  attempts: number;
+}
+
+export interface QrShiftConfig {
+  hifzShift: ShiftId;
+  shift1Time: string;
+  shift2Time: string;
+  academicYear: string;
+}

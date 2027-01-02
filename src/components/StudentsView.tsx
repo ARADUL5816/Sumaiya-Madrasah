@@ -9,6 +9,7 @@ import {
   Download,
   X,
   ArrowLeft,
+  QrCode,
 } from 'lucide-react';
 import type { ClassId, FeePayment, Language, Student } from '../types';
 import {
@@ -17,6 +18,7 @@ import {
   toLocaleDigits,
   type TranslationDict,
 } from '../i18n';
+import { getQrStrings } from '../i18n/qrStrings';
 import { getCurrentMonthISO, getTodayISO } from '../data/seed';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 
@@ -32,6 +34,7 @@ interface StudentsViewProps {
   onUpdateStudent: (student: Student) => void;
   onDeleteStudent: (id: string) => void;
   onCollectFeeForStudent: (studentId: string) => void;
+  onOpenQrCards?: () => void;
   onBack?: () => void;
   readOnly?: boolean;
   canCollectFee?: boolean;
@@ -49,10 +52,12 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateStudent,
   onDeleteStudent,
   onCollectFeeForStudent,
+  onOpenQrCards,
   onBack,
   readOnly = false,
   canCollectFee = true,
 }) => {
+  const qs = getQrStrings(lang);
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<ClassId | 'all'>(initialClassFilter);
   const [showForm, setShowForm] = useState(!readOnly && initialOpenAdd);
@@ -68,6 +73,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [phone, setPhone] = useState('');
   const [monthlyFee, setMonthlyFee] = useState(String(defaultMonthlyFee));
   const [address, setAddress] = useState('');
+  const [section, setSection] = useState('');
+  const [academicYear, setAcademicYear] = useState(String(new Date().getFullYear()));
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
@@ -128,6 +135,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setPhone('');
     setMonthlyFee(String(defaultMonthlyFee));
     setAddress('');
+    setSection('');
+    setAcademicYear(String(new Date().getFullYear()));
     setFormError('');
     setShowForm(true);
   };
@@ -143,6 +152,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setPhone(student.phone);
     setMonthlyFee(String(student.monthlyFee));
     setAddress(student.address ?? '');
+    setSection(student.section ?? '');
+    setAcademicYear(student.academicYear ?? String(new Date().getFullYear()));
     setFormError('');
     setShowForm(true);
   };
@@ -173,6 +184,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         phone: phone.trim(),
         monthlyFee: parsedFee,
         address: address.trim() || undefined,
+        section: section.trim() || undefined,
+        academicYear: academicYear.trim() || undefined,
       });
     } else {
       onAddStudent({
@@ -185,6 +198,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         monthlyFee: parsedFee,
         admissionDate: getTodayISO(),
         address: address.trim() || undefined,
+        section: section.trim() || undefined,
+        academicYear: academicYear.trim() || undefined,
       });
     }
     setShowForm(false);
@@ -237,6 +252,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenQrCards && (
+            <button
+              type="button"
+              onClick={onOpenQrCards}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CEE0DC] bg-white px-3 text-xs font-semibold text-[#0F5C5C] hover:bg-[#EBF5F2] whitespace-nowrap"
+              title={qs.qrCardBtn}
+            >
+              <QrCode className="h-4 w-4" />
+              <span className="hidden sm:inline">{qs.qrCardBtn}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCSV}
@@ -533,6 +559,33 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#315050]">
+                    {qs.sectionLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={section}
+                    onChange={(e) => setSection(e.target.value)}
+                    placeholder="ক / A"
+                    className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#315050]">
+                    {qs.academicYearLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={academicYear}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                    placeholder="2026"
+                    className="min-h-[46px] w-full rounded-xl border border-[#CEE0DC] bg-[#F9FCFB] px-3.5 text-sm text-[#102A2A] tabular-nums focus:border-[#0F5C5C] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCheck, Clock, X, Save, CheckCircle2 } from 'lucide-react';
+import { Check, CheckCheck, Clock, X, Save, CheckCircle2, QrCode } from 'lucide-react';
 import type { AttendanceMap, AttendanceStatus, ClassId, Language, Student } from '../types';
 import { CLASS_IDS, formatDate, toLocaleDigits, type TranslationDict } from '../i18n';
+import { getQrStrings } from '../i18n/qrStrings';
 import { getTodayISO } from '../data/seed';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 
@@ -11,6 +12,7 @@ interface AttendanceViewProps {
   students: Student[];
   attendance: AttendanceMap;
   onSaveDayClass: (date: string, records: Record<string, AttendanceStatus>) => void;
+  onOpenQr?: (subTab?: 'dashboard' | 'scanner' | 'cards' | 'reports' | 'history') => void;
   readOnly?: boolean;
 }
 
@@ -20,8 +22,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   students,
   attendance,
   onSaveDayClass,
+  onOpenQr,
   readOnly = false,
 }) => {
+  const qs = getQrStrings(lang);
   const [selectedClass, setSelectedClass] = useState<ClassId>('play');
   const [selectedDate, setSelectedDate] = useState<string>(getTodayISO());
   const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({});
@@ -88,9 +92,21 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   return (
     <div className="space-y-3.5 pb-2">
-      <div>
-        <h2 className="text-lg font-bold text-[#102A2A] sm:text-xl">{t.attendance.title}</h2>
-        <p className="text-xs text-[#4D6A6A]">{t.attendance.subtitle}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold text-[#102A2A] sm:text-xl">{t.attendance.title}</h2>
+          <p className="text-xs text-[#4D6A6A]">{t.attendance.subtitle}</p>
+        </div>
+        {onOpenQr && (
+          <button
+            type="button"
+            onClick={() => onOpenQr('scanner')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F5C5C] px-3.5 text-xs font-bold text-white hover:bg-[#0A4343] whitespace-nowrap"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>{qs.openQrBtn}</span>
+          </button>
+        )}
       </div>
 
       {readOnly && <ReadOnlyBanner lang={lang} />}

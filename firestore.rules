@@ -181,11 +181,11 @@ service cloud.firestore {
       allow delete: if isAllowedClient();
     }
 
-    // 11. Settings (profile, sync metadata, and salted PBKDF2-SHA256 auth hashes — NEVER plaintext passwords)
+    // 11. Settings (profile, sync metadata, QR shift config, and salted PBKDF2-SHA256 auth hashes — NEVER plaintext passwords)
     match /settings/{docId} {
-      allow read: if isAllowedClient() && docId in ['profile', 'meta', 'auth'];
+      allow read: if isAllowedClient() && docId in ['profile', 'meta', 'auth', 'qrConfig'];
       allow create, update: if isAllowedClient() && (
-        (docId in ['profile', 'meta']
+        (docId in ['profile', 'meta', 'qrConfig']
           && request.resource.data is map
           && request.resource.data.size() <= 30)
         || (docId == 'auth'
@@ -198,6 +198,58 @@ service cloud.firestore {
           && isShortString(request.resource.data.updatedAt, 40))
       );
       allow delete: if false;
+    }
+
+    // 12. QR Attendance Tokens (unguessable non-PII opaque token -> studentId)
+    match /qrTokens/{tokenId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && tokenId.matches('^SMQ-[A-Z2-9]{16,32}$')
+        && request.resource.data.keys().hasAll(['token', 'studentId', 'status', 'version', 'issuedAt', 'issuedBy'])
+        && request.resource.data.token == tokenId
+        && isShortString(request.resource.data.studentId, 80)
+        && request.resource.data.status in ['active', 'revoked']
+        && request.resource.data.version is int
+        && request.resource.data.version >= 1
+        && isShortString(request.resource.data.issuedAt, 40)
+        && isShortString(request.resource.data.issuedBy, 80);
+      allow delete: if false;
+    }
+
+    // 13. QR Shift Attendance Records (deterministic doc ID: YYYY-MM-DD_shift1_studentId)
+    match /qrAttendanceRecords/{recordId} {
+      allow read: if isAllowedClient();
+      allow create, update: if isAllowedClient()
+        && recordId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_(shift1|shift2)_[a-zA-Z0-9_-]{1,80}$')
+        && request.resource.data.keys().hasAll(['id', 'studentId', 'classId', 'shift', 'date', 'status', 'source', 'scannedAt', 'recordedBy', 'recordedByRole', 'deviceInfo', 'updatedAt'])
+        && request.resource.data.id == recordId
+        && isShortString(request.resource.data.studentId, 80)
+        && request.resource.data.classId in ['play', 'nursery', 'nurani1', 'nurani2', 'nurani3', 'class4', 'class5', 'hifz']
+        && request.resource.data.shift in ['shift1', 'shift2']
+        && isValidDateString(request.resource.data.date)
+        && request.resource.data.status in ['present', 'absent', 'leave']
+        && request.resource.data.source in ['gate', 'classroom', 'manual']
+        && isShortString(request.resource.data.scannedAt, 40)
+        && isShortString(request.resource.data.recordedBy, 80)
+        && request.resource.data.recordedByRole in ['admin', 'teacher']
+        && isShortString(request.resource.data.deviceInfo, 120)
+        && isShortString(request.resource.data.updatedAt, 40);
+      allow delete: if false;
+    }
+
+    // 14. Immutable Attendance & QR Token Audit Logs (append-only for Admin visibility)
+    match /attendanceAuditLogs/{logId} {
+      allow read: if isAllowedClient();
+      allow create: if isAllowedClient()
+        && request.resource.data.keys().hasAll(['id', 'recordId', 'studentId', 'date', 'shift', 'action', 'actorUsername', 'actorRole', 'deviceInfo', 'timestamp'])
+        && request.resource.data.action in ['scan_create', 'manual_update', 'token_issue', 'token_revoke']
+        && request.resource.data.shift in ['shift1', 'shift2']
+        && isValidDateString(request.resource.data.date)
+        && request.resource.data.actorRole in ['admin', 'teacher']
+        && isShortString(request.resource.data.actorUsername, 80)
+        && isShortString(request.resource.data.deviceInfo, 120)
+        && isShortString(request.resource.data.timestamp, 40);
+      allow update, delete: if false;
     }
 
     // Deny all other paths by default

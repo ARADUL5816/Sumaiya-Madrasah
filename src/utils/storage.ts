@@ -1,4 +1,25 @@
-import type { AccountEntry, AttendanceMap, AuthSession, Exam, ExamMarksMap, FeePayment, HashedCredentialsMap, Language, MadrasahProfile, Notice, RoleCredentialsMap, SalaryPayment, StaffAttendanceMap, StaffMember, Student, UserRole } from '../types';
+import type {
+  AccountEntry,
+  AttendanceAuditLog,
+  AttendanceMap,
+  AuthSession,
+  Exam,
+  ExamMarksMap,
+  FeePayment,
+  HashedCredentialsMap,
+  Language,
+  MadrasahProfile,
+  Notice,
+  QrAttendanceRecord,
+  QrShiftConfig,
+  RoleCredentialsMap,
+  SalaryPayment,
+  StaffAttendanceMap,
+  StaffMember,
+  Student,
+  StudentQrToken,
+  UserRole,
+} from '../types';
 import {
   createInitialAccounts,
   createInitialAttendance,
@@ -13,6 +34,7 @@ import {
   INITIAL_PROFILE,
 } from '../data/seed';
 import { normalizeHashedCredentials } from './passwordHash';
+import { DEFAULT_QR_SHIFT_CONFIG } from './qrAttendance';
 
 export const STORAGE_KEYS = {
   lang: 'sumaiya_lang_v1',
@@ -30,6 +52,10 @@ export const STORAGE_KEYS = {
   salaryPayments: 'sumaiya_salary_payments_v1',
   authCreds: 'sumaiya_auth_creds_v1',
   authCredsHashed: 'sumaiya_auth_creds_hashed_v1',
+  qrTokens: 'sumaiya_qr_tokens_v1',
+  qrRecords: 'sumaiya_qr_records_v1',
+  qrAuditLogs: 'sumaiya_qr_audit_logs_v1',
+  qrShiftConfig: 'sumaiya_qr_shift_config_v1',
 };
 
 export const DEFAULT_CREDENTIALS: RoleCredentialsMap = {
@@ -446,3 +472,43 @@ export function clearAllDeletedIds(): void {
     // Ignore storage errors
   }
 }
+
+export function loadQrTokens(): Record<string, StudentQrToken> {
+  const saved = readJSON<Record<string, StudentQrToken> | null>(STORAGE_KEYS.qrTokens, null);
+  return saved && typeof saved === 'object' ? saved : {};
+}
+
+export function saveQrTokens(tokens: Record<string, StudentQrToken>): void {
+  writeJSON(STORAGE_KEYS.qrTokens, tokens);
+}
+
+export function loadQrRecords(): Record<string, QrAttendanceRecord> {
+  const saved = readJSON<Record<string, QrAttendanceRecord> | null>(STORAGE_KEYS.qrRecords, null);
+  return saved && typeof saved === 'object' ? saved : {};
+}
+
+export function saveQrRecords(records: Record<string, QrAttendanceRecord>): void {
+  writeJSON(STORAGE_KEYS.qrRecords, records);
+}
+
+export function loadQrAuditLogs(): AttendanceAuditLog[] {
+  const saved = readJSON<AttendanceAuditLog[] | null>(STORAGE_KEYS.qrAuditLogs, null);
+  return Array.isArray(saved) ? saved : [];
+}
+
+export function saveQrAuditLogs(logs: AttendanceAuditLog[]): void {
+  writeJSON(STORAGE_KEYS.qrAuditLogs, logs.slice(0, 500));
+}
+
+export function loadQrShiftConfig(): QrShiftConfig {
+  const saved = readJSON<Partial<QrShiftConfig> | null>(STORAGE_KEYS.qrShiftConfig, null);
+  return {
+    ...DEFAULT_QR_SHIFT_CONFIG,
+    ...(saved && typeof saved === 'object' ? saved : {}),
+  };
+}
+
+export function saveQrShiftConfig(config: QrShiftConfig): void {
+  writeJSON(STORAGE_KEYS.qrShiftConfig, config);
+}
+
